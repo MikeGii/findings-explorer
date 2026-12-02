@@ -1,0 +1,262 @@
+{
+  "_meta": {
+    "count": 28,
+    "description": "Test fixture mirroring the quirks of the real findings.json"
+  },
+  "findings": [
+    {
+      "id": "F-1",
+      "type": "ip",
+      "entity": "198.51.100.237",
+      "caseId": "C-109",
+      "observedAt": "2026-09-10T14:11:30+03:00",
+      "sourceUrl": "https://archive.example/74361",
+      "notes": "Allikas on ebakindel, vajab kontrolli."
+    },
+    {
+      "id": "F-2",
+      "type": "handle",
+      "entity": "salt_drift73",
+      "caseId": "C-104",
+      "observedAt": "2026-09-22T14:33:32Z",
+      "sourceUrl": "https://forum.example/31463",
+      "notes": "Observed beaconing every 300s."
+    },
+    {
+      "id": "F-3",
+      "type": "wallet",
+      "entity": "0xc00857d691ff08d20bab4972bb12f9c32a46a6e6",
+      "caseId": "C-138",
+      "observedAt": "2026-10-02T10:06:52Z",
+      "sourceUrl": "https://paste.example/82957",
+      "notes": "Seen in phishing kit config for 0xc00857d691ff08d20bab4972bb12f9c32a46a6e6."
+    },
+    {
+      "id": "F-4",
+      "type": "alias",
+      "entity": "Öökull",
+      "caseId": "C-125",
+      "observedAt": "2026-10-14T23:47:14+03:00",
+      "sourceUrl": "https://archive.example/35788",
+      "notes": "Domeen registreeriti kolm päeva enne rünnakut."
+    },
+    {
+      "id": "F-5",
+      "type": "alias",
+      "entity": "  Öökull ",
+      "caseId": "C-105",
+      "observedAt": 1790806458000,
+      "sourceUrl": "https://archive.example/75114",
+      "notes": "Kasutaja märgiti õngitsuskampaanias."
+    },
+    {
+      "id": "F-6",
+      "type": "domain",
+      "entity": "sable-nimbus.test",
+      "caseId": "C-116",
+      "observedAt": "2026-09-12T08:38:17Z",
+      "sourceUrl": "https://forum.example/88166",
+      "notes": "Kasutaja märgiti õngitsuskampaanias."
+    },
+    {
+      "id": "F-6",
+      "type": "wallet",
+      "entity": "0x502ed0bf2a35bc83220658a70a09f2d4b69fc2d0",
+      "caseId": "C-103",
+      "observedAt": "2026-10-24T10:22:33Z",
+      "sourceUrl": "https://chat.example/97907",
+      "notes": "Linked to reused password hash."
+    },
+    {
+      "id": "F-7",
+      "type": "email",
+      "entity": "HARBOR.SABLE@RAVEN-TUNDRA.TEST",
+      "caseId": "C-139",
+      "observedAt": "2026-10-24T14:47:37Z",
+      "sourceUrl": "https://forum.example/76671",
+      "notes": "Žurnaal näitas korduvaid sisselogimisi öösel."
+    },
+    {
+      "id": "F-8",
+      "type": "ipv4",
+      "entity": "tundra-ember.test",
+      "caseId": "C-122",
+      "observedAt": "2026-09-20T10:00:00Z",
+      "sourceUrl": "https://chat.example/1",
+      "notes": "Domain registered three days before the incident."
+    },
+    {
+      "id": "F-9",
+      "type": "IP",
+      "entity": "zephyr_raven92",
+      "caseId": "C-112",
+      "observedAt": "2026-09-21T10:00:00Z",
+      "sourceUrl": "https://chat.example/2",
+      "notes": "Šifreeritud fail leiti serverist."
+    },
+    {
+      "id": "F-10",
+      "type": " email ",
+      "entity": "tundra.pixel@harbor-drift.test",
+      "caseId": "C-133",
+      "observedAt": "2026-09-22T10:00:00Z",
+      "sourceUrl": "https://chat.example/3",
+      "notes": "Encrypted file found on server."
+    },
+    {
+      "id": "F-11",
+      "type": "url",
+      "entity": "zephyr.nimbus@salt-flat.test",
+      "caseId": "C-105",
+      "observedAt": "2026-09-23T10:00:00Z",
+      "sourceUrl": "https://chat.example/4",
+      "notes": "Mentioned twice in leaked chat export."
+    },
+    {
+      "id": "F-12",
+      "type": "Domain",
+      "entity": "192.0.2.14",
+      "caseId": "C-117",
+      "observedAt": "2026-09-24T10:00:00Z",
+      "sourceUrl": "https://chat.example/5",
+      "notes": null
+    },
+    {
+      "id": "F-13",
+      "type": "ALIAS",
+      "entity": "cobalt_harbor31",
+      "caseId": "C-126",
+      "observedAt": "2026-09-25T10:00:00Z",
+      "sourceUrl": "https://chat.example/6",
+      "notes": null
+    },
+    {
+      "id": "F-14",
+      "type": "Handle",
+      "entity": "vortex.raven@nimbus-salt.test",
+      "caseId": "C-106",
+      "observedAt": "2026-09-26T10:00:00Z",
+      "sourceUrl": "https://chat.example/7",
+      "notes": ""
+    },
+    {
+      "id": "F-15",
+      "type": "handle",
+      "entity": "lumen_cobalt26",
+      "caseId": " c-117",
+      "observedAt": "2026-09-05T05:28:03+03:00",
+      "sourceUrl": "https://chat.example/65984?utm_source=telegram&utm_medium=share",
+      "notes": "Linked to reused password hash."
+    },
+    {
+      "id": "F-16",
+      "type": "handle",
+      "entity": "lumen_cobalt26",
+      "caseId": [
+        "C-104",
+        "C-122"
+      ],
+      "observedAt": "2026-09-06T05:28:03Z",
+      "sourceUrl": "https://chat.example/65985/",
+      "notes": "Appears in the same paste as another case entity."
+    },
+    {
+      "id": "F-17",
+      "type": "handle",
+      "entity": "pixel_ember17",
+      "caseId": null,
+      "observedAt": "2026-09-07T05:28:03Z",
+      "sourceUrl": "forum.example/thread/88",
+      "notes": "Low confidence, single source."
+    },
+    {
+      "id": "F-18",
+      "type": "domain",
+      "entity": "ember-nimbus.test",
+      "caseId": "C-117",
+      "observedAt": "2026-09-08T05:28:03Z",
+      "sourceUrl": "javascript:alert('check your links')",
+      "notes": "<script>alert('escape your output')</script>"
+    },
+    {
+      "id": "F-19",
+      "type": "domain",
+      "entity": "onyx-quill.test",
+      "caseId": "C-121",
+      "observedAt": 1791061263000,
+      "sourceUrl": "data:text/html,<h1>hi</h1>",
+      "notes": "<img src=x onerror=\"alert(1)\">"
+    },
+    {
+      "id": "F-20",
+      "type": "ip",
+      "entity": "203.0.113.57",
+      "caseId": "C-132",
+      "observedAt": "2026-09-21T22:39:58Z",
+      "sourceUrl": "",
+      "notes": "Price was 5 &lt; 9 & rising"
+    },
+    {
+      "id": "F-21",
+      "type": "alias",
+      "entity": "Šokolaadimees",
+      "caseId": "C-128",
+      "observedAt": "2026-10-12T11:06:42Z",
+      "sourceUrl": "https://archive.example/98135/",
+      "notes": "<b>bold claim</b> from an unverified source"
+    },
+    {
+      "id": "F-22",
+      "type": "alias",
+      "entity": "Šokolaadimees",
+      "caseId": "C-137",
+      "observedAt": "2026-10-13T11:06:42Z",
+      "sourceUrl": "https://archive.example/98136",
+      "notes": "Seen in phishing kit config for Šokolaadimees."
+    },
+    {
+      "id": "F-23",
+      "type": "wallet",
+      "entity": "  0xb102a0507088360300ae70ab6ba2f2ed83b367a6 ",
+      "caseId": "C-125",
+      "observedAt": "2026-09-22T16:30:13Z",
+      "sourceUrl": "https://chat.example/55715",
+      "notes": "Registered three days before the incident."
+    },
+    {
+      "id": "F-24",
+      "type": "wallet",
+      "entity": "0xb102a0507088360300ae70ab6ba2f2ed83b367a6",
+      "caseId": "C-125",
+      "observedAt": "2026-09-23T16:30:13Z",
+      "sourceUrl": "https://chat.example/55716",
+      "notes": "Mentioned twice in leaked chat export."
+    },
+    {
+      "id": "F-25",
+      "type": "ip",
+      "entity": "198.51.100.46",
+      "caseId": "C-140",
+      "observedAt": "2026-09-19T08:59:31Z",
+      "sourceUrl": "https://archive.example/44307",
+      "notes": "Seen in phishing kit config for 198.51.100.46."
+    },
+    {
+      "id": "F-26",
+      "type": "ip",
+      "entity": "203.0.113.134",
+      "caseId": "C-132",
+      "observedAt": "2026-09-30T08:59:31Z",
+      "sourceUrl": "https://archive.example/44308",
+      "notes": "Observed beaconing every 300s."
+    },
+    {
+      "id": "F-27",
+      "type": "domain",
+      "entity": "Plain.Example.TEST",
+      "caseId": "C-101",
+      "observedAt": "2026-09-01T00:00:00Z",
+      "sourceUrl": "https://forum.example/1"
+    }
+  ]
+}
