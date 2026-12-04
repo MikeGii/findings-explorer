@@ -64,3 +64,30 @@ test('hostile notes stay inert strings in the JSON API', async () => {
   assert.equal(r.json.finding.notes, "<script>alert('escape your output')</script>");
   assert.equal(r.json.finding.sourceUrl, null);
 });
+
+test('POST /mcp end to end', async () => {
+  const meta = {
+    'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+    'io.modelcontextprotocol/clientCapabilities': {},
+  };
+  const r = await fetch(`${base}/mcp`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      'mcp-protocol-version': '2026-07-28',
+      'mcp-method': 'tools/call',
+      'mcp-name': 'search_findings',
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'search_findings', arguments: { query: 'phishing' }, _meta: meta } }),
+  });
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-type'), /application\/json/);
+  const j = await r.json();
+  assert.equal(j.id, 7);
+  assert.ok(j.result.structuredContent.total >= 2);
+
+  const g = await fetch(`${base}/mcp`);
+  assert.equal(g.status, 405);
+  assert.equal(g.headers.get('allow'), 'POST');
+});
