@@ -109,7 +109,7 @@ Vajab Node.js-i (variant B).
 npm test
 ```
 
-Käivitub 55 testi, aega kulub umbes pool sekundit.
+Käivitub 56 testi, aega kulub umbes pool sekundit.
 
 ### podman compose
 
@@ -279,8 +279,9 @@ neid päistes (`MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name`). Tulemustes on 
 Realiseerisin protokolli otse ja SDK-d ei kasutanud: SDK ei pruugi selle revisjoniga kooskõlas olla ja muid
 sõltuvusi rakendusel ei ole. Realiseeritud ja testidega kaetud:
 
-* Meetodid `server/discover`, `tools/list`, `tools/call` ja `ping`. `tools/list` ja `server/discover` kannavad
-  välju `ttlMs` ja `cacheScope`.
+* Meetodid `server/discover`, `tools/list` ja `tools/call`. `tools/list` ja `server/discover` kannavad
+  välju `ttlMs` ja `cacheScope`. `ping` on selles revisjonis eemaldatud ja saab vea `-32601` nagu iga tundmatu
+  meetod.
 * Vead:
 
   | Olukord | HTTP | JSON-RPC kood |

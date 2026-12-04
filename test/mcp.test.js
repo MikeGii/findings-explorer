@@ -179,3 +179,9 @@ test('transport rules: GET/DELETE 405, bad JSON, batches, null id, bad origin', 
 test('string ids are echoed back untouched', () => {
   assert.equal(call('tools/list', {}, { id: 'abc-1' }).payload.id, 'abc-1');
 });
+
+test('ping was removed in 2026-07-28 -> 404 / -32601', () => {
+  const r = call('ping');
+  assert.equal(r.status, 404);
+  assert.equal(r.payload.error.code, -32601);
+});

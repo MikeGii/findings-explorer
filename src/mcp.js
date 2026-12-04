@@ -316,8 +316,6 @@ export function createMcpHandler(index, opts = {}) {
             ttlMs: 3_600_000,
             cacheScope: 'public',
           });
-        case 'ping':
-          return rpcResult(id, {});
         case 'tools/list':
           return rpcResult(id, { tools: TOOLS, ttlMs: 300_000, cacheScope: 'public' });
         case 'tools/call': {
