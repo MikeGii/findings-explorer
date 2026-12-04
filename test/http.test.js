@@ -60,6 +60,9 @@ test('static UI is served with a locked-down CSP', async () => {
   assert.match(r.headers.get('content-security-policy'), /script-src 'self'/);
   assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
   assert.equal((await fetch(base + '/app.js')).status, 200);
+  const bg = await fetch(base + '/bg.webp');
+  assert.equal(bg.status, 200);
+  assert.equal(bg.headers.get('content-type'), 'image/webp');
   assert.equal((await fetch(base + '/../package.json')).status, 404);
 });
 

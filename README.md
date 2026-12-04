@@ -156,9 +156,15 @@ andmefaili saab vahetada tõmmist uuesti ehitamata.
 
 * **Otsingukast.** Mitme sõna korral peavad leiduma kõik sõnad. Vasted on tulemustes esile tõstetud.
 * **Tüübifilter.** Iga tüübi juures on tulemuste arv, mis arvestab otsingut.
-* **Juhtumi ja kuupäevavahemiku filter**, tulemuste lehitsemine.
+* **Juhtumi ja kuupäevavahemiku filter**, järjestuse valik (asjakohasus, uuemad enne, vanemad enne), tulemuste
+  lehitsemine. Nupp "Tühjenda filtrid" ilmub, kui mõni filter on peal.
+* **Juhtumi kokkuvõte.** Kui juhtum on valitud, näitab kast tulemuste kohal leidude arvu, ajavahemikku ja
+  tüüpide jaotust kogu juhtumis.
+* **Tühi tulemus** ütleb, mida muuta: millise filtri eemaldamine või millise sõna lihtsustamine aitaks.
 * **Detailvaade** avaneb tulemusel klõpsates. Seal on kõik väljad, link allikale, andmekvaliteedi märkused ja
-  loend "Sama olem teistes leidudes".
+  loend "Sama olem teistes leidudes". Nupp "Kopeeri" paneb olemi lõikelauale.
+* **Klaviatuur.** Klahv `/` viib otsingukasti, tüübifiltris saab liikuda nooleklahvidega. Kõik nupud ja väljad
+  on vähemalt 44 px kõrged.
 
 Otsingu olek on aadressis (`#/?q=…&type=…`). Seega saab otsingut lingina jagada ja brauseri tagasinupp töötab.
 
@@ -390,6 +396,8 @@ Olulisemad otsused:
   leidu on parandatud (vaikimisi kuulamine kõigil liidestel, `Host`-päise kontrolli puudumine, ruutkeerukusega
   regulaaravaldis). Madala raskusega kandidaadid jäid hindamata, näiteks ühenduste arvu piirangu puudumine ja
   lingist pärit teksti kuvamine veakastis (ainult tekstina, HTML-i ei käivitata).
+* **Veebiliides on ainult tumedas kujunduses.** Taustapilt (`public/bg.webp`, 150 KB) tuleb samast serverist, seega
+  CSP (`img-src 'self'`) ei muutunud. Heledat teemat ei ole.
 * **Veebiliidesel ei ole automaatteste.** See on kontrollitud käsitsi brauseris. API, otsing, normaliseerimine ja
   MCP on testidega kaetud (`npm test`).
 * MCP-s puuduvad `resources`, `prompts`, `subscriptions/listen` ja SSE-vastused. Ülesanne neid ei nõua.

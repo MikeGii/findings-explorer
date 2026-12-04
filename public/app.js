@@ -95,13 +95,14 @@ function parseHash() {
     case: p.get('case') ?? '',
     from: p.get('from') ?? '',
     to: p.get('to') ?? '',
+    sort: p.get('sort') ?? '',
     offset: Math.max(0, parseInt(p.get('offset') ?? '0', 10) || 0),
   };
 }
 
 function searchHash(s) {
   const p = new URLSearchParams();
-  for (const k of ['q', 'type', 'case', 'from', 'to']) if (s[k]) p.set(k, s[k]);
+  for (const k of ['q', 'type', 'case', 'from', 'to', 'sort']) if (s[k]) p.set(k, s[k]);
   if (s.offset) p.set('offset', String(s.offset));
   const qs = p.toString();
   return qs ? `#/?${qs}` : '#/';
@@ -121,6 +122,19 @@ function buildSearchShell(state) {
   const caseSel = el('select', { id: 'case', name: 'case' }, el('option', { value: '' }, 'Kõik juhtumid'));
   const from = el('input', { type: 'date', id: 'from', value: state.from });
   const to = el('input', { type: 'date', id: 'to', value: state.to });
+  const sortSel = el('select', { id: 'sort', name: 'sort' },
+    el('option', { value: '' }, 'Asjakohasus'),
+    el('option', { value: 'newest' }, 'Uuemad enne'),
+    el('option', { value: 'oldest' }, 'Vanemad enne'));
+  sortSel.value = state.sort;
+  const clear = el('button', { type: 'button', class: 'clear', hidden: true }, 'Tühjenda filtrid');
+  clear.addEventListener('click', () => {
+    lastRouted = null;
+    go('#/', true);
+    q.focus();
+  });
+  const caseBox = el('section', { class: 'case-summary', hidden: true, 'aria-label': 'Juhtumi kokkuvõte' });
+  const empty = el('div', { class: 'empty-state', hidden: true });
   const types = el('fieldset', { class: 'types' }, el('legend', {}, 'Tüüp'));
   const count = el('p', { class: 'count', 'aria-live': 'polite' }, 'Laen…');
   const list = el('ol', { class: 'results' });
@@ -128,7 +142,7 @@ function buildSearchShell(state) {
   const error = el('p', { class: 'error', role: 'alert', hidden: true });
 
   let timer;
-  const current = () => ({ ...parseHash(), q: q.value.trim(), case: caseSel.value, from: from.value, to: to.value });
+  const current = () => ({ ...parseHash(), q: q.value.trim(), case: caseSel.value, from: from.value, to: to.value, sort: sortSel.value });
   const changed = (resetOffset = true) => {
     const s = current();
     if (resetOffset) s.offset = 0;
@@ -138,7 +152,7 @@ function buildSearchShell(state) {
     clearTimeout(timer);
     timer = setTimeout(() => changed(), 250);
   });
-  for (const n of [caseSel, from, to]) n.addEventListener('change', () => changed());
+  for (const n of [caseSel, from, to, sortSel]) n.addEventListener('change', () => changed());
   types.addEventListener('change', (e) => {
     const s = current();
     s.type = e.target.value;
@@ -151,11 +165,13 @@ function buildSearchShell(state) {
     el('label', { for: 'case' }, 'Juhtum', caseSel),
     el('label', { for: 'from' }, 'Alates', from),
     el('label', { for: 'to' }, 'Kuni', to),
+    el('label', { for: 'sort' }, 'Järjesta', sortSel),
+    clear,
   );
-  const help = el('p', { id: 'q-help', class: 'count' }, 'Otsib olemi väärtust ja märkmeid eesti ja inglise keeles; täpitähed on valikulised ("ookull" leiab "Öökull"). Kõik sõnad peavad leiduma.');
+  const help = el('p', { id: 'q-help', class: 'count' }, 'Otsib olemi väärtust ja märkmeid eesti ja inglise keeles; täpitähed on valikulised ("ookull" leiab "Öökull"). Kõik sõnad peavad leiduma. Klahv "/" viib otsingukasti.');
 
-  app.replaceChildren(form, help, types, error, count, list, pager);
-  ui = { q, caseSel, from, to, types, count, list, pager, error };
+  app.replaceChildren(form, help, types, error, caseBox, count, empty, list, pager);
+  ui = { q, caseSel, from, to, sortSel, clear, caseBox, empty, types, count, list, pager, error };
 
   caseOptionsPromise ??= api('/api/cases').catch(() => null);
   caseOptionsPromise.then((res) => {
@@ -181,6 +197,49 @@ function renderTypes(facets, selected, total) {
   });
 }
 
+const fmtDay = (iso) => (iso ? iso.slice(0, 10) : '–');
+
+/** Summary of the selected case (counts cover the whole case, not just the current search). */
+function renderCase(caseId) {
+  const box = ui.caseBox;
+  if (!caseId) {
+    box.hidden = true;
+    return;
+  }
+  caseOptionsPromise.then((res) => {
+    if (ui?.caseBox !== box || parseHash().case !== caseId) return;
+    const c = res?.cases.find((x) => x.caseId === caseId);
+    if (!c) {
+      box.hidden = true;
+      return;
+    }
+    box.replaceChildren(
+      el('h2', {}, `Juhtum ${c.caseId}`),
+      el('p', {}, `Juhtumis kokku ${c.count} leidu, vaadeldud ${fmtDay(c.firstObservedAt)} kuni ${fmtDay(c.lastObservedAt)}.`),
+      el('ul', {}, ...TYPE_ORDER.filter((t) => c.types[t]).map((t) => el('li', {}, `${TYPE_LABELS[t]}: ${c.types[t]}`))),
+    );
+    box.hidden = false;
+  });
+}
+
+/** An empty result says what to change, based on which filters are active. */
+function renderEmpty(s, res) {
+  const box = ui.empty;
+  if (res.total > 0) {
+    box.hidden = true;
+    return;
+  }
+  const others = Object.values(res.facets.types).reduce((a, b) => a + b, 0);
+  const hints = [];
+  if (s.type && others > 0) hints.push(`Teiste tüüpide hulgas on ${others} vastet: vali tüübiks "Kõik".`);
+  if (s.case || s.from || s.to) hints.push('Eemalda juhtumi või kuupäeva filter.');
+  if (s.q.trim().split(/\s+/).length > 1) hints.push('Kõik sõnad peavad leiduma: proovi vähem sõnu.');
+  if (s.q) hints.push('Proovi sama sõna teises keeles või ainult sõna algust (nt "domeen", "phish").');
+  if (hints.length === 0) hints.push('Andmestikus ei ole ühtegi leidu.');
+  box.replaceChildren(el('p', {}, 'Mida proovida:'), el('ul', {}, ...hints.map((h) => el('li', {}, h))));
+  box.hidden = false;
+}
+
 function resultItem(f) {
   const notes = f.notes
     ? el('p', { class: 'notes' }, highlighted(f.notes, f.highlights.notes))
@@ -204,13 +263,16 @@ async function loadResults(s) {
   controller?.abort();
   controller = new AbortController();
   const p = new URLSearchParams({ limit: String(PAGE_SIZE), offset: String(s.offset) });
-  for (const [k, v] of [['q', s.q], ['type', s.type], ['case', s.case], ['from', s.from], ['to', s.to]]) if (v) p.set(k, v);
+  for (const [k, v] of [['q', s.q], ['type', s.type], ['case', s.case], ['from', s.from], ['to', s.to], ['sort', s.sort]]) if (v) p.set(k, v);
   ui.count.textContent = 'Laen…';
   try {
     const res = await api(`/api/findings?${p}`, controller.signal);
     if (mine !== seq) return;
     ui.error.hidden = true;
     renderTypes(res.facets, s.type, res.total);
+    renderCase(s.case);
+    renderEmpty(s, res);
+    ui.clear.hidden = !(s.q || s.type || s.case || s.from || s.to || s.sort);
     ui.list.replaceChildren(...res.items.map(resultItem));
     const from = res.total === 0 ? 0 : res.offset + 1;
     const to = res.offset + res.items.length;
@@ -235,6 +297,7 @@ function showSearch(state) {
     ui.from.value = state.from;
     ui.to.value = state.to;
     ui.caseSel.value = state.case;
+    ui.sortSel.value = state.sort;
   }
   view = 'search';
   document.title = state.q ? `${state.q} – Leidude otsing` : 'Leidude otsing';
@@ -260,6 +323,22 @@ function sourceCell(f) {
   return [raw ? el('code', {}, String(raw)) : '–', ' ', el('span', { class: 'warn' }, '(ei ole kasutatav link)')];
 }
 
+/** Analysts paste entities into other tools all day; the Clipboard API needs a secure context (localhost counts). */
+function copyButton(text) {
+  if (!navigator.clipboard) return null;
+  const b = el('button', { type: 'button', class: 'copy', 'aria-live': 'polite' }, 'Kopeeri');
+  b.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      b.textContent = 'Kopeeritud';
+    } catch {
+      b.textContent = 'Kopeerimine ebaõnnestus';
+    }
+    setTimeout(() => (b.textContent = 'Kopeeri'), 2000);
+  });
+  return b;
+}
+
 async function showDetail(id) {
   view = 'detail';
   ui = null;
@@ -273,7 +352,7 @@ async function showDetail(id) {
     // Optional sections are null when empty; replaceChildren() would print them as "null".
     const parts = [
       el('p', {}, el('a', { href: lastSearchHash }, '← Tagasi otsingusse')),
-      el('h2', {}, el('span', { class: 'entity' }, f.entity)),
+      el('h2', { class: 'detail-title' }, el('span', { class: 'entity' }, f.entity), copyButton(f.entity)),
       el('dl', { class: 'detail' },
         ...row('Id', f.id),
         ...row('Tüüp', TYPE_LABELS[f.type] ?? f.type),
@@ -314,6 +393,20 @@ function route() {
   lastSearchHash = location.hash || '#/';
   return showSearch(r);
 }
+
+// "/" jumps to the search box from anywhere except a field you are typing in.
+window.addEventListener('keydown', (e) => {
+  if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target;
+  if (t instanceof Element && (t.isContentEditable || t.matches('input:not([type=radio]), textarea, select'))) return;
+  e.preventDefault();
+  if (view !== 'search') {
+    lastRouted = null;
+    go(lastSearchHash, true);
+  }
+  ui?.q.focus();
+  ui?.q.select();
+});
 
 window.addEventListener('hashchange', route);
 window.addEventListener('popstate', route);
