@@ -20,7 +20,11 @@ const err = (status, code, message) => ({ status, body: { error: { code, message
 /** @returns {{status: number, body: unknown}} */
 export function handleApi(index, method, url) {
   if (method !== 'GET' && method !== 'HEAD') return err(405, 'method_not_allowed', 'Only GET is supported');
-  const path = url.pathname.replace(/\/+$/, '');
+  // Trailing slashes are trimmed with a loop: /\/+$/ backtracks quadratically on a
+  // path made of slashes, and the path length is only bounded by Node's header limit.
+  let end = url.pathname.length;
+  while (end > 0 && url.pathname.charCodeAt(end - 1) === 47) end--;
+  const path = url.pathname.slice(0, end);
   const p = url.searchParams;
 
   try {
