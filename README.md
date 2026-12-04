@@ -1,98 +1,205 @@
 # Findings Explorer
 
-OSINT-leidude (domeen, IP, e-post, kasutajanimi, pseudonüüm, krüptorahakott) otsing ja sirvimine:
-veebiliides, HTTP API ja **MCP server** (`/mcp`, Streamable HTTP, protokolli versioon `2026-07-28`).
+Rakendus OSINT-leidude otsimiseks ja sirvimiseks. Leid on üks olem (domeen, IP-aadress, e-posti aadress,
+kasutajanimi, pseudonüüm või krüptorahakott) koos juhtumi, vaatlusaja, allika ja märkmetega.
 
-* Node.js 22, **ühtegi sõltuvust** (ei `npm install`-i, ei ehitussammu).
-* Otsib eesti ja inglise keeles; märgid ja täpitähed ei ole kohustuslikud.
-* Andmete segadus (topeltid, kolm ajavormingit, vigased lingid, HTML märgetes) on käsitletud ja dokumenteeritud:
-  vt [Andmed](#andmed-eeldused-ja-kompromissid) ja [docs/data-analysis.md](docs/data-analysis.md).
+Rakendusel on kolm liidest:
 
-## Käivitamine
+* **veebiliides** otsingukasti, filtrite ja detailvaatega;
+* **HTTP API** (`/api/...`);
+* **MCP server** (`/mcp`, Streamable HTTP, protokolli versioon `2026-07-28`) tehisaru tööriistadele.
 
-### Podmaniga
+Otsing töötab eesti ja inglise keeles. Täpitähed ja suurtähed ei ole kohustuslikud.
 
-Andmefail `data/findings.json` on repos kaasas (allikas:
-<https://cyber.politsei.ee/kuulutused/findings.json>), midagi eraldi alla laadida pole vaja.
+## Sisukord
 
-```sh
-# a) ainult Podman, lisatööriistu pole vaja
-podman build -t findings-explorer -f Containerfile .
-podman run --rm -p 127.0.0.1:8080:8080 findings-explorer
+1. [Mida on vaja](#mida-on-vaja)
+2. [Käivitamine samm-sammult](#käivitamine-samm-sammult)
+3. [Kasutamine](#kasutamine)
+4. [Arhitektuur ja otsused](#arhitektuur-ja-otsused)
+5. [Andmed: eeldused ja kompromissid](#andmed-eeldused-ja-kompromissid)
+6. [Piirangud ja mida ma ei teinud](#piirangud-ja-mida-ma-ei-teinud)
 
-# b) compose
-podman compose up --build
-```
+## Mida on vaja
 
-`podman compose` on ainult ümbris: ta käivitab välise compose-pakkuja, seega peab masinas olema
-`podman-compose` (`pip install podman-compose`) või `docker-compose`. Variant a) töötab alati.
-Windowsis ja macOS-is peab enne käima `podman machine start`.
+Rakendusel endal **ei ole ühtegi npm-sõltuvust**: `npm install` ei ole vajalik ja ehitussammu ei ole.
+Arvutis peab olema Git ja **üks** kahest käituskeskkonnast.
 
-Kontrollitud Podman 5.8.10-ga (Windows, `podman machine`) ja Podman 6.2.1-ga (Linux): pilt ehitub, konteiner
-jõuab olekusse `healthy`, UI, API ja MCP vastavad. `podman build` hoiatab, et OCI-vormingus pilt ignoreerib
-`HEALTHCHECK` rida; `compose.yaml` kordab sama kontrolli, variandis a) saab lisada `--format docker`.
+| Tarkvara | Milleks | Märkus |
+|---|---|---|
+| [Git](https://git-scm.com/) | koodi allalaadimiseks | |
+| [Podman](https://podman.io/docs/installation) | variant A: rakendus konteineris | Kontrollitud versioonidega 5.8 (Windows) ja 6.2 (Linux). Node.js-i ei ole sel juhul arvutisse vaja. |
+| [Node.js](https://nodejs.org/) 22 või uuem | variant B: rakendus otse arvutis; ka testide jaoks | npm tuleb Node.js-iga kaasa. |
 
-Seejärel: <http://127.0.0.1:8080/> (UI), <http://127.0.0.1:8080/api/findings?q=phishing> (API),
-<http://127.0.0.1:8080/mcp> (MCP).
+Lisaks, ainult siis, kui soovid kasutada käsku `podman compose`: `podman-compose` või `docker-compose`.
+Põhjus on [allpool](#podman-compose).
 
-Andmefail on pildis kaasas. Selle vahetamiseks ilma uuesti ehitamata:
-`podman run --rm -p 127.0.0.1:8080:8080 -v ./data:/app/data:ro,Z findings-explorer`
-(`compose.yaml` teeb seda juba).
+Andmefail `data/findings.json` on repos kaasas
+(allikas: <https://cyber.politsei.ee/kuulutused/findings.json>). Eraldi alla laadida ei ole midagi vaja.
 
-Pordi sidumine loopback-aadressile (`127.0.0.1`) on teadlik: rakendusel pole autentimist (vt
-[Piirangud](#piirangud-ja-mida-ma-ei-teinud)).
+## Käivitamine samm-sammult
 
-### Ilma konteinerita
+### 1. Laadi kood alla
 
 ```sh
-node --version        # >= 22
-npm start             # PORT=8080, FINDINGS_PATH=./data/findings.json
-npm test              # node:test, 54 testi, ~0,5 s
+git clone https://github.com/MikeGii/findings-explorer.git
+cd findings-explorer
 ```
+
+### 2. Käivita rakendus
+
+#### Variant A: Podmaniga
+
+1. Ainult Windowsis ja macOS-is: käivita Podmani virtuaalmasin. Linuxis jäta see samm vahele.
+
+   ```sh
+   podman machine init     # ainult esimesel korral
+   podman machine start
+   ```
+
+2. Ehita konteineritõmmis.
+
+   ```sh
+   podman build -t findings-explorer -f Containerfile .
+   ```
+
+3. Käivita konteiner.
+
+   ```sh
+   podman run --rm -p 127.0.0.1:8080:8080 findings-explorer
+   ```
+
+   Terminali ilmub rida `findings-explorer: 1032 findings loaded, listening on http://0.0.0.0:8080`.
+
+Port on seotud ainult kohaliku aadressiga `127.0.0.1`. See on teadlik valik, sest rakendusel ei ole
+autentimist (vt [Piirangud](#piirangud-ja-mida-ma-ei-teinud)).
+
+#### Variant B: ilma konteinerita
+
+1. Kontrolli Node.js-i versiooni. See peab olema 22 või uuem.
+
+   ```sh
+   node --version
+   ```
+
+2. Käivita rakendus.
+
+   ```sh
+   npm start
+   ```
+
+### 3. Ava rakendus
+
+| Aadress | Mis seal on |
+|---|---|
+| <http://127.0.0.1:8080/> | veebiliides |
+| <http://127.0.0.1:8080/api/findings?q=phishing> | HTTP API näidispäring |
+| <http://127.0.0.1:8080/healthz> | tervisekontroll, vastab `{"status":"ok","findings":1032}` |
+| `http://127.0.0.1:8080/mcp` | MCP otspunkt (ainult `POST`) |
+
+### 4. Peata rakendus
+
+Vajuta terminalis `Ctrl+C`.
+
+### Testide käivitamine
+
+Vajab Node.js-i (variant B).
+
+```sh
+npm test
+```
+
+Käivitub 55 testi, aega kulub umbes pool sekundit.
+
+### podman compose
+
+Sama asja saab käivitada ühe käsuga:
+
+```sh
+podman compose up --build      # peatamine: Ctrl+C, seejärel podman compose down
+```
+
+`podman compose` ei ole iseseisev tööriist. See käivitab välise compose-programmi, seega peab arvutis olema
+`podman-compose` (`pip install podman-compose`) või `docker-compose`. Kui kumbagi ei ole, kasuta varianti A.
+
+`compose.yaml` lisab variandile A turvaseaded: kirjutuskaitstud juurfailisüsteem, kõik lisaõigused
+(*capabilities*) eemaldatud, `no-new-privileges`. Andmekaust on ühendatud kirjutuskaitstud köitena, nii et
+andmefaili saab vahetada tõmmist uuesti ehitamata.
 
 ### Seaded (keskkonnamuutujad)
 
 | Muutuja | Vaikimisi | Tähendus |
 |---|---|---|
 | `PORT` | `8080` | HTTP port |
-| `HOST` | `0.0.0.0` | Kuhu server seotakse (konteineris peab olema `0.0.0.0`, avalikustamine on `-p 127.0.0.1:…`) |
+| `HOST` | `0.0.0.0` | Aadress, millel server kuulab. Konteineris peab olema `0.0.0.0`; välja paistab ainult see, mida lubab `-p 127.0.0.1:…`. |
 | `FINDINGS_PATH` | `data/findings.json` | Andmefaili asukoht |
-| `MCP_ALLOWED_ORIGINS` | tühi | Komaga eraldatud brauseri `Origin`-id, millel on lubatud `/mcp` kasutada (vt MCP) |
+| `MCP_ALLOWED_ORIGINS` | tühi | Komaga eraldatud brauseri `Origin`-väärtused, millel on lubatud `/mcp` kasutada (vt [MCP](#mcp-käsitsi-kirjutatud-spetsifikatsiooni-järgi)) |
+
+### Levinud probleemid
+
+* **`podman` ei ole äratuntav käsk** (Windows, kohe pärast paigaldust). Terminal avati enne Podmani
+  paigaldamist. Sulge terminal ja ava uus.
+* **Port 8080 on hõivatud.** Podmaniga vali teine port: `podman run --rm -p 127.0.0.1:9090:8080 findings-explorer`.
+  Ilma konteinerita: `PORT=9090 npm start` (PowerShellis `$env:PORT=9090; npm start`).
+* **`podman build` hoiatab `HEALTHCHECK is not supported for OCI image format`.** Hoiatus on ohutu. OCI-vormingus
+  tõmmis ei salvesta tervisekontrolli. Kui seda on vaja, lisa `--format docker`. `compose.yaml` kirjeldab sama
+  kontrolli ise.
+* **`Cannot read findings file`.** Andmefaili ei ole kohas `data/findings.json`. Kontrolli, et käivitad käsu
+  repo juurkaustas, või määra `FINDINGS_PATH`.
 
 ## Kasutamine
 
 ### Veebiliides
 
-Otsingukast (sõnad peavad **kõik** leiduma), tüübifilter koos tulemuste arvuga (arv arvestab otsingut), juhtumi- ja
-kuupäevafilter, leheküljed. Vastav tekst on esile tõstetud. Tulemusel klõpsates avaneb detailvaade koos
-allika lingi, andmekvaliteedi märkuste ja "sama olem teistes leidudes" loendiga. Olek on URL-is
-(`#/?q=…&type=…`), nii et otsingut saab jagada ja tagasinupp töötab.
+* **Otsingukast.** Mitme sõna korral peavad leiduma kõik sõnad. Vasted on tulemustes esile tõstetud.
+* **Tüübifilter.** Iga tüübi juures on tulemuste arv, mis arvestab otsingut.
+* **Juhtumi ja kuupäevavahemiku filter**, tulemuste lehitsemine.
+* **Detailvaade** avaneb tulemusel klõpsates. Seal on kõik väljad, link allikale, andmekvaliteedi märkused ja
+  loend "Sama olem teistes leidudes".
+
+Otsingu olek on aadressis (`#/?q=…&type=…`). Seega saab otsingut lingina jagada ja brauseri tagasinupp töötab.
+
+Proovimiseks: `phishing`, `õngitsus`, `ookull`, `krüpteeritud`, `198.51.100`, `C-104`, `e-post`.
 
 ### HTTP API
 
 | Päring | Tähendus |
 |---|---|
-| `GET /api/findings?q=&type=&case=&from=&to=&sort=&limit=&offset=` | Otsing. `limit` 1–100 (20), `sort`: `relevance` / `newest` / `oldest`. Vastus: `total`, `facets.types`, `items[]` (+ `highlights.entity/notes` = `[algus, lõpp)` nihked) |
-| `GET /api/findings/:id` | Üks leid + `related` (sama olem teistes leidudes). 404, kui id-d pole |
-| `GET /api/cases` | Juhtumid koos arvude ja tüüpide jaotusega |
-| `GET /api/types` | Tüüpide arvud |
-| `GET /api/quality` | Mida laadimisel parandati/märgiti (lipud, näited, id kokkulangevused) |
+| `GET /api/findings` | Otsing. Parameetrid on järgmises tabelis. |
+| `GET /api/findings/:id` | Üks leid ja `related` (sama olem teistes leidudes). Tundmatu id annab 404. |
+| `GET /api/cases` | Juhtumid koos leidude arvu ja tüüpide jaotusega |
+| `GET /api/types` | Leidude arv tüübi kaupa |
+| `GET /api/quality` | Mida laadimisel parandati või märgistati |
 | `GET /healthz` | Tervisekontroll |
 
-Vead on `{ "error": { "code", "message" } }` ja HTTP 400/404; halb `limit`, tundmatu `type`, vigane kuupäev jne
-annavad arusaadava teate.
+`GET /api/findings` parameetrid (kõik on valikulised):
+
+| Parameeter | Tähendus |
+|---|---|
+| `q` | Vabatekstiline otsing, kuni 200 märki |
+| `type` | `ip`, `domain`, `email`, `wallet`, `handle` või `alias` |
+| `case` | Juhtumi id, nt `C-104` |
+| `from`, `to` | Vaatlusaja vahemik, nt `2026-09-10` |
+| `sort` | `relevance`, `newest` või `oldest` |
+| `limit`, `offset` | Lehitsemine. `limit` on 1–100, vaikimisi 20. |
+
+Vastuses on `total`, `facets.types` (tulemuste arv tüübi kaupa) ja `items[]`. Iga tulemuse `highlights.entity`
+ja `highlights.notes` on esiletõstetavate lõikude nihked kujul `[algus, lõpp)`.
+
+Vead on kujul `{ "error": { "code", "message" } }` koos HTTP olekukoodiga 400 või 404. Vigane `limit`, tundmatu
+`type` ja vigane kuupäev annavad arusaadava teate.
 
 ### MCP
 
-`POST /mcp`, protokolli versioon **2026-07-28**. Tööriistad:
+Otspunkt on `POST /mcp`, protokolli versioon **2026-07-28**. Tööriistad:
 
 | Tööriist | Argumendid | Tulemus |
 |---|---|---|
-| `search_findings` | `query`, `type`, `caseId`, `from`, `to`, `limit` (1–50, 10), `offset` | `total`, `results[]` |
-| `get_finding` | `id` | `finding` + `related` |
-| `list_cases` | – | `cases[]` + `unassignedFindings` |
+| `search_findings` | `query`, `type`, `caseId`, `from`, `to`, `limit` (1–50, vaikimisi 10), `offset` | `total`, `results[]` |
+| `get_finding` | `id` | `finding` ja `related` |
+| `list_cases` | – | `cases[]` ja `unassignedFindings` |
 
-Näide (`curl`):
+Näidispäring (bash või Git Bash):
 
 ```sh
 curl -s http://127.0.0.1:8080/mcp \
@@ -101,7 +208,7 @@ curl -s http://127.0.0.1:8080/mcp \
   -H 'MCP-Protocol-Version: 2026-07-28' \
   -H 'Mcp-Method: tools/call' -H 'Mcp-Name: search_findings' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{
-        "name":"search_findings","arguments":{"query":"õngitsus","type":"alias","limit":3},
+        "name":"search_findings","arguments":{"query":"phishing","type":"alias","limit":3},
         "_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28",
                  "io.modelcontextprotocol/clientCapabilities":{}}}}'
 ```
@@ -109,130 +216,166 @@ curl -s http://127.0.0.1:8080/mcp \
 ## Arhitektuur ja otsused
 
 ```
-public/            UI (HTML + üks ES-moodul + CSS), ilma raamistikuta
-src/normalize.js   toorkirje → ühtne kirje + lipud, andmekvaliteedi raport
-src/text.js        täpitähtede voltimine, tokeniseerimine, tüvi, ET↔EN sõnastik, päringu parser
-src/search.js      mälusisene indeks: filtrid, skoorimine, esiletõstu nihked, facetid
+public/            veebiliides: HTML, üks ES-moodul ja CSS, ilma raamistikuta
+src/normalize.js   toorkirje → ühtne kirje koos märgistega; andmekvaliteedi kokkuvõte
+src/text.js        täpitähtede ühtlustamine, sõnestamine, tüvi, ET↔EN sõnastik, päringu parser
+src/search.js      mälusisene indeks: filtrid, skoorimine, esiletõstu nihked, tüübiloendurid
 src/api.js         JSON API marsruudid
-src/mcp.js         MCP (2026-07-28) käitleja, ei tea HTTP-serverist midagi
-src/server.js      http.createServer: staatika, /api, /mcp, turvapäised
-test/              node:test; fikstuur peegeldab päris andmete kõiki nippe
+src/mcp.js         MCP (2026-07-28) käitleja; ei tea HTTP-serverist midagi
+src/server.js      http.createServer: staatilised failid, /api, /mcp, turvapäised
+test/              node:test; testandmestik kordab päris andmete kõiki eripärasid
 ```
 
-### Andmete hoidmine ja otsing: mälus, lineaarne skaneerimine
+### Miks ilma sõltuvusteta
 
-~1000 kirjet (286 KB) mahub mällu mitu suurusjärku mugavamalt kui on vaja. Päris andmetel ehitub indeks
-umbes 20 ms-ga ja päring võtab alla 1 ms. Kaalusin:
+Node.js 22 sisaldab kõike vajalikku: HTTP-serverit, testiraamistikku (`node:test`) ja `fetch`-i. Raamistik ei
+annaks siin juurde midagi peale tarneahela riski ja suurema konteineritõmmise. Hind: marsruutimine ja MCP
+protokoll on kirjutatud käsitsi.
 
-* **SQLite FTS5** (`node:sqlite`): hea, aga Node 22-s eksperimentaalne ja sõnastikku/tüvesid/täpitähti peaks
-  niikuinii ise tegema; IP/e-posti/rahakoti osalise sobivuse jaoks pole FTS hea (token ≠ `198.51.100`).
-* **Elasticsearch/Meilisearch jms**: eraldi teenus 1000 kirje jaoks on liiga suur; küll õige samm, kui andmeid
-  oleks miljoneid.
-* **Pöördindeks**: iga kirje tokenid arvutatakse käivitusel ette, aga päring käib kirjed ikkagi läbi. 1000 kirje
-  puhul on see kiirem kui indeksi hooldus. Kui andmemaht kasvaks ~100×, oleks esimene samm pöördindeks märgetele
-  ja prefiksipuu olemitele; liides (`FindingsIndex.search`) jääks samaks.
+### Andmete hoidmine ja otsing: mälus, lineaarne läbivaatus
 
-Kompromiss: andmed laetakse käivitusel; muutes faili tuleb server taaskäivitada.
+Umbes 1000 kirjet (286 KB) mahub mällu suure varuga. Päris andmetel ehitub indeks umbes 20 ms-ga ja päring
+võtab alla 1 ms. Kaalusin kolme alternatiivi.
+
+* **SQLite FTS5** (`node:sqlite`). Node.js 22-s on see moodul eksperimentaalne. Sõnastiku, tüved ja täpitähed
+  peaks niikuinii ise tegema. IP-aadressi, e-posti aadressi ja rahakoti osalise vaste jaoks FTS ei sobi, sest
+  `198.51.100` ei ole terve sõne.
+* **Elasticsearch, Meilisearch jms.** Eraldi teenus on 1000 kirje jaoks liiga suur lahendus. Miljonite kirjete
+  korral oleks see õige samm.
+* **Pöördindeks.** Iga kirje sõned arvutatakse käivitusel ette, kuid päring vaatab ikkagi kõik kirjed läbi.
+  1000 kirje korral on see lihtsam ja piisavalt kiire. Kui andmemaht kasvaks umbes 100 korda, oleks esimene samm
+  pöördindeks märkmetele ja prefiksipuu olemitele. Liides (`FindingsIndex.search`) jääks samaks.
+
+Kompromiss: andmed laaditakse käivitusel. Kui fail muutub, tuleb server taaskäivitada.
 
 ### Otsingu semantika
 
-* Päring jagatakse tühikutest sõnadeks; **kõik** peavad leiduma (AND). Skoor = iga sõna parima välja skoori summa:
-  olem (täpne > algus > sisaldab) > juhtumi-/leiu-id > märkmed (täpne > prefiks > tüvi > sünonüüm) > tüübi sõnad.
-* Sõna punktuatsiooniga (`198.51.100`, `C-104`, `a@b.test`) on "literaal" ja sobib alamstringina.
-  Nii leiab `198.51.100` kõik selle alamvõrgu IP-d ja `C-104` selle juhtumi leiud.
-* **Täpitähed**: `fold()` lööb täpimärgid maha ja säilitab stringi pikkuse, seega esiletõste nihked, mis on
-  leitud voldutud tekstist, kehtivad ka algtekstil. `ookull` leiab `Öökull`i.
-* **Eesti/inglise keel**:
-  1. kerge "tüvi" (sõna esimesed 5 tähte, kui sõna on ≥ 6 pikk): `domeeni` leiab `Domeen`i. Lisaks peavad sõnad
-     erinema ainult lõpu poolest (lühema sõna kuni 2 viimast tähte), muidu oleks `krüpteeritud` = `krüptorahakott`;
-  2. väike ET↔EN sõnastik (`phishing` ↔ `õngitsus(kampaania)`, `encrypted` ↔ `šifreeritud`/`krüpteeritud`, `log` ↔ `žurnaal`, …);
-  3. tüübi sõnad on otsitavad: `rahakott`/`krüptorahakott` = wallet, `domeen` = domain.
-  Päris andmetel: `phishing` leiab 127 kirjet = 63 ingliskeelset + 64 eestikeelset märget.
-* Järjestus: skoor, siis uuem enne, siis id. Tühja päringu korral uuemad enne.
-* **Facetid**: tüübiloendurid arvestavad otsingut ja teisi filtreid, kuid mitte tüübi filtrit, nii et
-  tüüpi vahetades näed kohe, kui palju tulemusi teise tüübiga oleks.
+* Päring jagatakse tühikute kohalt otsisõnadeks. **Kõik** otsisõnad peavad leiduma (AND).
+* Skoor on iga otsisõna parima välja skooride summa. Väljade järjekord: olem (täpne vaste > algus > sisaldub),
+  juhtumi või leiu id, märkmed (täpne > algus > tüvi > sünonüüm), tüübi sõnad.
+* **Kirjavahemärkidega otsisõna** (`198.51.100`, `C-104`, `a@b.test`) otsitakse alamsõnena. Nii leiab `198.51.100`
+  kõik selle alamvõrgu IP-aadressid ja `C-104` selle juhtumi leiud.
+* **Täpitähed.** `fold()` eemaldab täpimärgid ja säilitab sõne pikkuse. Seetõttu kehtivad lihtsustatud tekstist
+  leitud nihked ka algtekstis ja esiletõst satub õigesse kohta. `ookull` leiab `Öökull`i.
+* **Eesti ja inglise keel.**
+  1. Lihtne "tüvi": sõna esimesed 5 tähte, kui sõnas on vähemalt 6 tähte. `domeeni` leiab `Domeen`i. Lisaks
+     peavad sõnad erinema ainult lõpu poolest (lühema sõna kuni 2 viimast tähte). Muidu oleks `krüpteeritud`
+     sama mis `krüptorahakott`.
+  2. Väike ET↔EN sõnastik: `phishing` ↔ `õngitsus(kampaania)`, `encrypted` ↔ `šifreeritud`/`krüpteeritud`,
+     `log` ↔ `žurnaal` jne.
+  3. Tüübi sõnad on otsitavad: `rahakott` ja `krüptorahakott` leiavad rahakotid, `e-post` e-posti aadressid.
+
+  Päris andmetel leiab `phishing` 127 kirjet: 63 ingliskeelse ja 64 eestikeelse märkmega.
+* **Järjestus:** skoor, seejärel uuem enne, seejärel id. Tühja päringu korral uuemad enne.
+* **Tüübiloendurid** arvestavad otsingut ja teisi filtreid, kuid mitte tüübifiltrit. Nii on tüüpi vahetamata
+  näha, mitu tulemust oleks teise tüübiga.
 
 ### MCP: käsitsi kirjutatud, spetsifikatsiooni järgi
 
-Valitud revisjon **2026-07-28** erineb vanematest tuntavalt: *stateless*, **ei ole `initialize`-käepigistust, sessioone
-ega GET-voogu**; iga päring kannab versiooni ja kliendi võimekused `params._meta`-s ning peegeldab neid päistesse
-(`MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name`). Tulemused kannavad `resultType: "complete"`. Seetõttu realiseerisin
-protokolli otse ega võtnud SDK-d: SDK ei pruugi selle revisjoniga kooskõlas olla ja sõltuvusi poleks siin muu jaoks vaja.
-Realiseeritud (ja testitud): 
+Revisjon **2026-07-28** erineb varasematest oluliselt. Protokoll on olekuta: **`initialize`-kätlust, seansse ja
+GET-voogu ei ole**. Iga päring kannab protokolli versiooni ja kliendi võimekusi väljal `params._meta` ning kordab
+neid päistes (`MCP-Protocol-Version`, `Mcp-Method`, `Mcp-Name`). Tulemustes on `resultType: "complete"`.
 
-* `server/discover`, `tools/list`, `tools/call`, `ping`; `tools/list` ja discover kannavad `ttlMs`/`cacheScope`.
-* Vead: puuduv/ebaühtlane päis → `400`, `-32020`; toetamata versioon → `400`, `-32022` koos `supported` loendiga;
-  puuduv `_meta` → `400`, `-32602`; tundmatu meetod → `404`, `-32601`; vigane JSON → `-32700`.
-  Legacy `initialize` saab `-32020` teate, mis nimetab toetatud versiooni.
-* Teavitused (kehas pole `id`) → `202`, tühi keha. GET/DELETE → `405` + `Allow: POST`. Batch-massiivid → `400`.
-* **`Origin`-kontroll** (DNS rebinding): kui `Origin` on olemas, peab see olema sama host või `MCP_ALLOWED_ORIGINS`-is,
-  muidu `403`. Päises `Origin` mitteolevad (curl, serverid, enamik MCP kliente) pääsevad läbi.
-* Tööriista argumentide vead (vale tüüp, `limit` 500, tundmatu argument) on **`isError: true` tööriistavead**,
-  mitte protokollivead, et mudel saaks parandada ja uuesti proovida. Tundmatu tööriist on `-32602`.
-* Vastuseks on alati JSON (SSE oleks lubatud, aga pole millekski vaja: kõik tööriistad on kiired ja ühekordsed).
+Realiseerisin protokolli otse ja SDK-d ei kasutanud: SDK ei pruugi selle revisjoniga kooskõlas olla ja muid
+sõltuvusi rakendusel ei ole. Realiseeritud ja testidega kaetud:
+
+* Meetodid `server/discover`, `tools/list`, `tools/call` ja `ping`. `tools/list` ja `server/discover` kannavad
+  välju `ttlMs` ja `cacheScope`.
+* Vead:
+
+  | Olukord | HTTP | JSON-RPC kood |
+  |---|---|---|
+  | puuduv või kehaga vastuolus päis | 400 | `-32020` |
+  | toetamata protokolli versioon | 400 | `-32022`, vastuses toetatud versioonide loend |
+  | puuduv `_meta` või tundmatu tööriist | 400 | `-32602` |
+  | tundmatu meetod | 404 | `-32601` |
+  | vigane JSON | 400 | `-32700` |
+
+  Vana `initialize`-päring saab vea `-32020` koos teatega, mis nimetab toetatud versiooni.
+* Teavitus (kehas ei ole `id`-d) saab vastuseks `202` ja tühja keha. `GET` ja `DELETE` saavad `405` koos päisega
+  `Allow: POST`. Pakkpäring (massiiv) saab `400`.
+* **`Origin`-päise kontroll** (kaitse DNS-i ümbersidumise ründe vastu). Kui `Origin` on olemas, peab see olema
+  sama host või loendis `MCP_ALLOWED_ORIGINS`, muidu on vastus `403`. Päringud ilma `Origin`-päiseta (curl,
+  serverid, enamik MCP kliente) pääsevad läbi.
+* Tööriista argumentide vead (vale tüüp, `limit` 500, tundmatu argument) on **tööriistavead** (`isError: true`),
+  mitte protokollivead. Nii saab mudel vea parandada ja uuesti proovida.
+* Vastus on alati JSON. SSE oleks lubatud, kuid seda ei ole vaja: kõik tööriistad on kiired ja ühekordsed.
   `subscriptions/listen` ja `listChanged` puuduvad (`listChanged: false`).
-* Kõik tööriistad on `readOnlyHint: true`, vastused sisaldavad `structuredContent` + tekstiks serialiseeritud
-  koopia (spec: "backwards compatibility") ja `outputSchema`.
+* Kõik tööriistad on märgitud `readOnlyHint: true`. Vastuses on `structuredContent`, selle tekstiks
+  teisendatud koopia (tagasiühilduvuse jaoks) ja `outputSchema`.
 
-**Prompt injection.** Märkmed on kolmandate osapoolte vabatekst, ja andmetes on märkmeid, mis üritavad anda
-tööriista kasutavale mudelile korraldusi. Rakendus ei filtreeri neid (filtri ületamine on triviaalne ja sisu
-kaotaks tõendina väärtuse), vaid iga tööriistavastus algab märkusega, et järgnev on usaldamatu andmestik, mitte
-juhis; lisaks on tööriistad ainult-lugemiseks, mis piirab kahju.
+**Viibasüst (*prompt injection*).** Märkmed on kolmandate isikute vabatekst. Andmetes on märkmeid, mis üritavad
+anda tööriista kasutavale mudelile korraldusi. Rakendus neid ei filtreeri: filtrist on lihtne mööda pääseda ja
+muudetud sisu kaotaks tõendina väärtuse. Selle asemel algab iga tööriistavastus märkusega, et järgnev on
+ebausaldusväärne andmestik, mitte juhis. Lisaks on kõik tööriistad ainult lugemiseks, mis piirab võimalikku
+kahju.
 
-### Turvalisus (UI ja API)
+### Turvalisus (veebiliides ja API)
 
-* Andmeväärtused sisestatakse alati `textContent`/tekstisõlmena, mitte kunagi `innerHTML`-iga; esiletõstu
-  `<mark>` luuakse serveri antud nihete põhjal.
-* CSP: `default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'`.
-  Seega ei käivituks ka `<script>`, mis kuidagi DOM-i jõuaks.
-* Allika link on klõpsatav ainult `http(s)` puhul (server ja UI kontrollivad kumbki); `rel="noopener noreferrer nofollow"`.
-* Staatilised failid on fikseeritud loendis (ei ole teekonna läbimist). Päringu keha piir 1 MB, otsingu pikkuse piir 200.
+* Andmeväärtused lisatakse lehele alati tekstina (`textContent`), mitte kunagi `innerHTML`-iga. Esiletõstu
+  `<mark>`-elemendid luuakse serveri antud nihete põhjal.
+* CSP on `default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; frame-ancestors 'none'`.
+  Seega ei käivituks ka `<script>`, mis mingil põhjusel lehele jõuaks.
+* Allika link on klõpsatav ainult `http`- ja `https`-skeemi korral. Seda kontrollivad nii server kui ka
+  veebiliides. Lingil on `rel="noopener noreferrer nofollow"`.
+* Staatilisi faile jagatakse kindla loendi järgi, seega ei saa aadressiga failisüsteemis ringi liikuda.
+  Päringu keha on piiratud 1 MB-ga, otsingu pikkus 200 märgiga.
 
 ## Andmed: eeldused ja kompromissid
 
-Täielik tabel (arvud, näited): [docs/data-analysis.md](docs/data-analysis.md). Põhimõte: **ühtki kirjet ei visata
-minema ega "parandata" vaikides**: parandus lisab kirjele lipu (`flags`) ja algväärtus jääb alles
-(`typeRaw`, `observedAtRaw`, `entityRaw`, `sourceUrlRaw`, `rawId`). `GET /api/quality` annab kokkuvõtte.
+Täielik tabel arvude ja näidetega: [docs/data-analysis.md](docs/data-analysis.md).
+
+Põhimõte: **ühtegi kirjet ei visata ära ega parandata vaikides**. Parandus lisab kirjele märgise (väli `flags`) ja
+algväärtus jääb alles (`typeRaw`, `observedAtRaw`, `entityRaw`, `sourceUrlRaw`, `rawId`). Kokkuvõtte annab
+`GET /api/quality`.
 
 Olulisemad otsused:
 
-* **Kirjete arv** on 1032 (ülesanne ütles "umbes 1000"); fail on `{ _meta, findings }`, mitte lihtne massiiv.
-  Parser võtab mõlemad kujud.
-* **Kaks id-d esineb kaks korda erineva sisuga** (`F-10401`, `F-10578`): mõlemad säilitatakse, teine saab id `…~2`.
-* **Tüüp** määratakse olemi kuju järgi (5 kirjel on silt vale, nt `ipv4` domeeni küljes); silt normaliseeritakse
-  (`IP`, `Domain`, ` email `, `ALIAS`). Kasutajanimi vs pseudonüüm on kujust eristamatu, usaldan silti.
-* **Aeg**: ISO `Z`, ISO nihkega ja epoch-ms → **UTC ISO-8601**. UI näitab UTC-d. Ajavööndita aeg loetaks UTC-ks.
-* **Juhtum**: `" c-117"`, `["C-104","C-122"]`, `null` → normaliseeritud `caseIds[]`. Mitme juhtumiga leid kuulub
-  mõlemasse; juhtumita leid on "määramata". 43 toorväärtust → 40 juhtumit.
-* **Kordused** (sama olem mitmes leidus, 85 olemit) jäävad eraldi vaatlusteks; detailvaade seob need kokku.
-* **Märkmed** puuduvad 7 kirjel; sisaldavad HTML-i/skripti (6) ja vastuseks tööriistale mõeldud tekste (4): vt eespool.
-  Neid ei muudeta.
-* **Allika link**: ainult `http(s)`; `javascript:`/`data:`/tühi/skeemita linki ei aktiveerita (skeemita linki ei oletata
-  `https://`-iks); `utm_*` parameetrid eemaldatakse.
+* **Kirjete arv** on 1032 (ülesandes "umbes 1000"). Fail on kujul `{ _meta, findings }`, mitte lihtne massiiv.
+  Parser loeb mõlemat kuju.
+* **Kaks id-d esineb kaks korda erineva sisuga** (`F-10401`, `F-10578`). Mõlemad kirjed säilivad, teine saab
+  id-le lõpu `~2`.
+* **Tüüp** määratakse olemi kuju järgi. 5 kirjel on silt vale, näiteks `ipv4` domeeni küljes. Sildi kirjapilt
+  ühtlustatakse (`IP`, `Domain`, ` email `, `ALIAS`). Kasutajanime ja pseudonüümi ei saa kuju järgi eristada,
+  seal usaldan silti.
+* **Aeg.** Kolm vormingut (ISO `Z`-ga, ISO ajavööndi nihkega, epohhi millisekundid) teisendatakse UTC
+  ISO-8601 kujule. Veebiliides näitab UTC aega. Ajavööndita aega käsitletaks UTC-na.
+* **Juhtum.** Väärtused `" c-117"`, `["C-104","C-122"]` ja `null` ühtlustatakse massiiviks `caseIds[]`. Mitme
+  juhtumiga leid kuulub mõlemasse. Juhtumita leid on "määramata". 43 toorväärtusest saab 40 juhtumit.
+* **Kordused.** Sama olem esineb mitmes leius (85 olemit). Need jäävad eraldi vaatlusteks, detailvaade seob need
+  omavahel.
+* **Märkmed** puuduvad 7 kirjel. 6 märkmes on HTML või skript ja 4 märkmes tööriistale suunatud korraldus
+  (vt viibasüst eespool). Märkmeid ei muudeta.
+* **Allika link.** Lubatud on ainult `http(s)`. Linki skeemiga `javascript:` või `data:`, tühja ja skeemita linki
+  klõpsatavaks ei tehta (skeemita lingile `https://` ette ei oletata). `utm_*` parameetrid eemaldatakse.
 
 ### Ebaselgused ülesandes ja minu eeldused
 
-* "Allikas ja tööriist": andmetes on ainult `sourceUrl`, tööriista välja pole. Allikas = `sourceUrl`.
-* "Juhtum, mille juurde leid kuulub" on ainsuses, aga ühel kirjel on kaks juhtumit. Toetan mitut.
-* Tüüpide loend ülesandes (domeen, IP, e-post, kasutajanimi, pseudonüüm, krüptorahakott) ≠ andmete siltidega (`url`
-  on andmetes, aga mitte tüüp). Rahakotid on kõik `0x…` (EVM) kujul; tuvastan ka Bitcoin/Tron kuju.
-* "Märkmete järgi otsimine eesti ja inglise keeles": tõlgin ma **sõnastiku** abil (~25 mõistet, mis märgetes
-  esinevad), mitte masintõlkega. Sõnastik on piiratud: uued mõisted tuleks lisada `src/text.js`-i.
-* MCP revisjon on `2026-07-28` (ülesande nõue), mitte vanem `initialize`-põhine voog. Vanu kliente see **ei** toeta.
-* UI keel on eesti, API/MCP väljad ja veateated inglise keeles (MCP tarbijaks on mudel/tööriist).
+* **"Allikas ja tööriist".** Andmetes on ainult `sourceUrl`, tööriista välja ei ole. Allikas on seega `sourceUrl`.
+* **"Juhtum, mille juurde leid kuulub"** on ainsuses, kuid ühel kirjel on kaks juhtumit. Toetan mitut.
+* **Tüüpide loend** ülesandes (domeen, IP, e-post, kasutajanimi, pseudonüüm, krüptorahakott) ei kattu andmete
+  siltidega: andmetes on ka `url`, mis ei ole tüüp. Kõik rahakotid on kujul `0x…` (EVM). Tunnen ära ka Bitcoini
+  ja Troni aadressi kuju.
+* **"Märkmete järgi otsimine eesti ja inglise keeles".** Keelte vahel tõlgib **sõnastik** (umbes 25 mõistet, mis
+  märkmetes esinevad), mitte masintõlge. Sõnastik on piiratud. Uued mõisted tuleb lisada faili `src/text.js`.
+* **MCP revisjon** on `2026-07-28`, nagu ülesanne nõuab, mitte varasem `initialize`-põhine voog. Vanu kliente
+  rakendus **ei** toeta.
+* **Keel.** Veebiliides on eesti keeles. API ja MCP väljad ning veateated on inglise keeles, sest MCP
+  kasutaja on mudel või tööriist.
 
 ## Piirangud ja mida ma ei teinud
 
-* **Autentimine puudub.** Teenus on mõeldud kohalikuks/sisevõrgu kasutuseks (ja seotud loopback-aadressile). Avalikuks
-  kasutuseks lisada reverse proxy autentimisega või MCP autoriseerimine (spec §Authorization).
-* **Päringute sageduspiirang puudub.** Iga otsing käib kõik kirjed läbi (alla 1 ms), nii et kohalikus kasutuses
-  pole see probleem; avalikus võrgus peaks piirangu tegema reverse proxy.
-* **Püsivus puudub**: ainult-lugemiseks andmestik, laetakse käivitusel.
-* **Eesti tüvestamine on jämedus**: viietäheline eesliide annab ka juhuslikke kokkulangevusi. Ühe leidsin päris
-  andmetel (`krüpteeritud` tagastas kõik 184 rahakotti, sest jagab tüve sõnaga `krüptorahakott`); seepärast nõuab
-  `sameWord()` (`src/text.js`) lisaks tüvele, et sõnad erineksid ainult lõpu poolest. See on ikkagi heuristika:
-  `kasutajanimi` leiab ka märkmed sõnaga "kasutaja". Päris keeleteek (nt Estonian morph) annaks parema, aga toob
-  sõltuvuse ja suurema pildi.
-* **UI-l ei ole automaattesti** (kontrollitud käsitsi sirvikus); API, otsing, normaliseerimine ja MCP on
-  kaetud (`npm test`).
-* MCP-s puuduvad `resources`, `prompts`, `subscriptions/listen`, SSE-vastused (pole nõutud).
+* **Autentimine puudub.** Teenus on mõeldud kohalikuks või sisevõrgu kasutuseks ja on seotud kohaliku
+  aadressiga. Avalikuks kasutuseks tuleb ette panna autentimisega pöördproksi või lisada MCP autoriseerimine
+  (spetsifikatsiooni peatükk *Authorization*).
+* **Päringute sageduspiirang puudub.** Iga otsing vaatab läbi kõik kirjed (alla 1 ms), seega kohalikus kasutuses
+  see probleem ei ole. Avalikus võrgus peab piirangu seadma pöördproksi.
+* **Püsivus puudub.** Andmestik on ainult lugemiseks ja laaditakse käivitusel.
+* **Eesti keele tüvestamine on ligikaudne.** Viietäheline algus annab ka juhuslikke kokkulangevusi. Ühe leidsin
+  päris andmetel: `krüpteeritud` tagastas kõik 184 rahakotti, sest jagab tüve sõnaga `krüptorahakott`. Seepärast
+  nõuab `sameWord()` (`src/text.js`) lisaks tüvele, et sõnad erineksid ainult lõpu poolest. See on endiselt
+  heuristika: `kasutajanimi` leiab ka märkmed sõnaga "kasutaja". Morfoloogiateek annaks täpsema tulemuse, kuid
+  tooks sõltuvuse ja suurema konteineritõmmise.
+* **Veebiliidesel ei ole automaatteste.** See on kontrollitud käsitsi brauseris. API, otsing, normaliseerimine ja
+  MCP on testidega kaetud (`npm test`).
+* MCP-s puuduvad `resources`, `prompts`, `subscriptions/listen` ja SSE-vastused. Ülesanne neid ei nõua.
