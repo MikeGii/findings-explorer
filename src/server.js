@@ -13,6 +13,20 @@ import { createMcpHandler } from './mcp.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const MAX_BODY = 1024 * 1024;
 
+// Names this service answers to. A web page that reaches the server through DNS
+// rebinding still sends its own name in the Host header, so every other name is
+// refused. This is what makes the same-host Origin check in mcp.js trustworthy.
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
+function hostName(header) {
+  if (!header) return null;
+  try {
+    return new URL(`http://${header}`).hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
@@ -51,7 +65,8 @@ function readBody(req) {
   });
 }
 
-export async function createApp({ findingsPath, publicDir = path.join(here, '..', 'public'), allowedOrigins = [] }) {
+export async function createApp({ findingsPath, publicDir = path.join(here, '..', 'public'), allowedOrigins = [], allowedHosts = [] }) {
+  const hosts = new Set([...LOCAL_HOSTS, ...allowedHosts.map((h) => h.toLowerCase())]);
   let raw;
   try {
     raw = await readFile(findingsPath, 'utf8');
@@ -69,6 +84,13 @@ export async function createApp({ findingsPath, publicDir = path.join(here, '..'
   const server = http.createServer(async (req, res) => {
     try {
       const url = new URL(req.url, 'http://localhost');
+
+      if (!hosts.has(hostName(req.headers.host))) {
+        const message = 'Host header not allowed. Use localhost or list the name in ALLOWED_HOSTS.';
+        return url.pathname === '/mcp'
+          ? sendJson(res, 403, { jsonrpc: '2.0', id: null, error: { code: -32600, message } })
+          : sendJson(res, 403, { error: { code: 'host_not_allowed', message } });
+      }
 
       if (url.pathname === '/mcp') {
         let body = '';
@@ -109,13 +131,22 @@ export async function createApp({ findingsPath, publicDir = path.join(here, '..'
   return { server, index };
 }
 
+/** Settings from the environment. The service has no authentication, so it listens on loopback unless told otherwise. */
+export function readConfig(env = process.env) {
+  const list = (v) => (v ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  return {
+    port: Number(env.PORT ?? 8080),
+    host: env.HOST ?? '127.0.0.1',
+    findingsPath: env.FINDINGS_PATH ?? path.join(here, '..', 'data', 'findings.json'),
+    allowedOrigins: list(env.MCP_ALLOWED_ORIGINS),
+    allowedHosts: list(env.ALLOWED_HOSTS),
+  };
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const port = Number(process.env.PORT ?? 8080);
-  const host = process.env.HOST ?? '0.0.0.0';
-  const findingsPath = process.env.FINDINGS_PATH ?? path.join(here, '..', 'data', 'findings.json');
-  const allowedOrigins = (process.env.MCP_ALLOWED_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const { port, host, findingsPath, allowedOrigins, allowedHosts } = readConfig();
   try {
-    const { server, index } = await createApp({ findingsPath, allowedOrigins });
+    const { server, index } = await createApp({ findingsPath, allowedOrigins, allowedHosts });
     server.listen(port, host, () => console.log(`findings-explorer: ${index.size} findings loaded, listening on http://${host}:${port}`));
     for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => server.close(() => process.exit(0)));
   } catch (e) {

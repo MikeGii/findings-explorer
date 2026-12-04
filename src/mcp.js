@@ -232,6 +232,8 @@ export function createMcpHandler(index, opts = {}) {
     }
 
     // DNS-rebinding protection: a present Origin must be same-host or allow-listed.
+    // "Same host" is only meaningful because server.js has already refused every
+    // Host header that is not one of the service's own names.
     const origin = h.origin;
     if (origin !== undefined) {
       let ok = allowedOrigins.has(origin.toLowerCase());

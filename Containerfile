@@ -3,6 +3,7 @@ FROM docker.io/library/node:22-alpine
 
 ENV NODE_ENV=production \
     PORT=8080 \
+    HOST=0.0.0.0 \
     FINDINGS_PATH=/app/data/findings.json
 
 WORKDIR /app

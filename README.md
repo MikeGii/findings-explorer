@@ -88,6 +88,8 @@ autentimist (vt [Piirangud](#piirangud-ja-mida-ma-ei-teinud)).
    npm start
    ```
 
+   Server kuulab vaikimisi ainult kohalikul aadressil `127.0.0.1`, samal põhjusel mis variandis A.
+
 ### 3. Ava rakendus
 
 | Aadress | Mis seal on |
@@ -109,7 +111,7 @@ Vajab Node.js-i (variant B).
 npm test
 ```
 
-Käivitub 56 testi, aega kulub umbes pool sekundit.
+Käivitub 62 testi, aega kulub umbes pool sekundit.
 
 ### podman compose
 
@@ -131,7 +133,8 @@ andmefaili saab vahetada tõmmist uuesti ehitamata.
 | Muutuja | Vaikimisi | Tähendus |
 |---|---|---|
 | `PORT` | `8080` | HTTP port |
-| `HOST` | `0.0.0.0` | Aadress, millel server kuulab. Konteineris peab olema `0.0.0.0`; välja paistab ainult see, mida lubab `-p 127.0.0.1:…`. |
+| `HOST` | `127.0.0.1` | Aadress, millel server kuulab. Vaikimisi ainult kohalik aadress, sest autentimist ei ole. Konteineris on `0.0.0.0` (seab `Containerfile`); välja paistab ainult see, mida lubab `-p 127.0.0.1:…`. |
+| `ALLOWED_HOSTS` | tühi | Komaga eraldatud hostinimed, millele server lisaks `localhost`-ile, `127.0.0.1`-le ja `[::1]`-le vastab (vt [Turvalisus](#turvalisus-veebiliides-ja-api)) |
 | `FINDINGS_PATH` | `data/findings.json` | Andmefaili asukoht |
 | `MCP_ALLOWED_ORIGINS` | tühi | Komaga eraldatud brauseri `Origin`-väärtused, millel on lubatud `/mcp` kasutada (vt [MCP](#mcp-käsitsi-kirjutatud-spetsifikatsiooni-järgi)) |
 
@@ -297,7 +300,8 @@ sõltuvusi rakendusel ei ole. Realiseeritud ja testidega kaetud:
   `Allow: POST`. Pakkpäring (massiiv) saab `400`.
 * **`Origin`-päise kontroll** (kaitse DNS-i ümbersidumise ründe vastu). Kui `Origin` on olemas, peab see olema
   sama host või loendis `MCP_ALLOWED_ORIGINS`, muidu on vastus `403`. Päringud ilma `Origin`-päiseta (curl,
-  serverid, enamik MCP kliente) pääsevad läbi.
+  serverid, enamik MCP kliente) pääsevad läbi. "Sama host" on usaldusväärne ainult koos `Host`-päise kontrolliga
+  (vt [Turvalisus](#turvalisus-veebiliides-ja-api)): ümbersidumise korral on mõlemas päises ründaja nimi.
 * Tööriista argumentide vead (vale tüüp, `limit` 500, tundmatu argument) on **tööriistavead** (`isError: true`),
   mitte protokollivead. Nii saab mudel vea parandada ja uuesti proovida.
 * Vastus on alati JSON. SSE oleks lubatud, kuid seda ei ole vaja: kõik tööriistad on kiired ja ühekordsed.
@@ -319,6 +323,11 @@ kahju.
   Seega ei käivituks ka `<script>`, mis mingil põhjusel lehele jõuaks.
 * Allika link on klõpsatav ainult `http`- ja `https`-skeemi korral. Seda kontrollivad nii server kui ka
   veebiliides. Lingil on `rel="noopener noreferrer nofollow"`.
+* **`Host`-päise kontroll** kõigil teedel (`/`, `/api`, `/mcp`). Server vastab ainult nimedele `localhost`,
+  `127.0.0.1`, `[::1]` ja loendile `ALLOWED_HOSTS`; muu nimi saab `403`. See peatab DNS-i ümbersidumise ründe, kus
+  võõras veebileht seob oma domeeni aadressiga `127.0.0.1` ja loeb kasutaja brauseri kaudu kohalikku teenust.
+* Server kuulab vaikimisi ainult aadressil `127.0.0.1`. Võrku avamiseks tuleb `HOST` teadlikult määrata.
+* Päringu teed ei töödelda regulaaravaldisega: lõpukaldkriipsud eemaldab tsükkel, mille tööaeg on lineaarne.
 * Staatilisi faile jagatakse kindla loendi järgi, seega ei saa aadressiga failisüsteemis ringi liikuda.
   Päringu keha on piiratud 1 MB-ga, otsingu pikkus 200 märgiga.
 
@@ -366,8 +375,8 @@ Olulisemad otsused:
 
 ## Piirangud ja mida ma ei teinud
 
-* **Autentimine puudub.** Teenus on mõeldud kohalikuks või sisevõrgu kasutuseks ja on seotud kohaliku
-  aadressiga. Avalikuks kasutuseks tuleb ette panna autentimisega pöördproksi või lisada MCP autoriseerimine
+* **Autentimine puudub.** Teenus on mõeldud kohalikuks või sisevõrgu kasutuseks ja kuulab vaikimisi ainult
+  kohalikul aadressil (`HOST`). Avalikuks kasutuseks tuleb ette panna autentimisega pöördproksi või lisada MCP autoriseerimine
   (spetsifikatsiooni peatükk *Authorization*).
 * **Päringute sageduspiirang puudub.** Iga otsing vaatab läbi kõik kirjed (alla 1 ms), seega kohalikus kasutuses
   see probleem ei ole. Avalikus võrgus peab piirangu seadma pöördproksi.
@@ -377,6 +386,10 @@ Olulisemad otsused:
   nõuab `sameWord()` (`src/text.js`) lisaks tüvele, et sõnad erineksid ainult lõpu poolest. See on endiselt
   heuristika: `kasutajanimi` leiab ka märkmed sõnaga "kasutaja". Morfoloogiateek annaks täpsema tulemuse, kuid
   tooks sõltuvuse ja suurema konteineritõmmise.
+* **Turvaskann jäi pooleli.** Agentidega tehtud turvaülevaatus katkes enne lõppraportit. Selle kolm kinnitatud
+  leidu on parandatud (vaikimisi kuulamine kõigil liidestel, `Host`-päise kontrolli puudumine, ruutkeerukusega
+  regulaaravaldis). Madala raskusega kandidaadid jäid hindamata, näiteks ühenduste arvu piirangu puudumine ja
+  lingist pärit teksti kuvamine veakastis (ainult tekstina, HTML-i ei käivitata).
 * **Veebiliidesel ei ole automaatteste.** See on kontrollitud käsitsi brauseris. API, otsing, normaliseerimine ja
   MCP on testidega kaetud (`npm test`).
 * MCP-s puuduvad `resources`, `prompts`, `subscriptions/listen` ja SSE-vastused. Ülesanne neid ei nõua.

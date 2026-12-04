@@ -10,6 +10,8 @@ services:
       - "127.0.0.1:8080:8080"
     environment:
       PORT: "8080"
+      # Inside the container the server must listen on all interfaces; the port mapping above limits who can reach it.
+      HOST: "0.0.0.0"
       FINDINGS_PATH: /app/data/findings.json
       # Extra browser origins allowed to call /mcp (comma separated), e.g. an MCP inspector:
       # MCP_ALLOWED_ORIGINS: "http://localhost:6274"

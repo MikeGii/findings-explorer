@@ -1,7 +1,8 @@
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { createApp } from '../src/server.js';
+import http from 'node:http';
+import { createApp, readConfig } from '../src/server.js';
 
 let server;
 let base;
@@ -93,4 +94,52 @@ test('POST /mcp end to end', async () => {
   const g = await fetch(`${base}/mcp`);
   assert.equal(g.status, 405);
   assert.equal(g.headers.get('allow'), 'POST');
+});
+
+// fetch() does not let a script choose the Host header, so these use node:http.
+function rawGet(path, host, { port = server.address().port, method = 'GET' } = {}) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, path, method, headers: { Host: host } }, (res) => {
+      let body = '';
+      res.on('data', (c) => (body += c));
+      res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(body || 'null') }));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+test('a foreign Host header is refused everywhere (DNS rebinding)', async () => {
+  for (const p of ['/', '/api/findings', '/healthz']) {
+    const r = await rawGet(p, 'evil.example:8080');
+    assert.equal(r.status, 403, p);
+    assert.equal(r.json.error.code, 'host_not_allowed');
+  }
+  const m = await rawGet('/mcp', 'evil.example:8080', { method: 'POST' });
+  assert.equal(m.status, 403);
+  assert.equal(m.json.error.code, -32600);
+  for (const host of ['localhost:8080', '127.0.0.1', '[::1]:8080', 'LOCALHOST']) {
+    assert.equal((await rawGet('/healthz', host)).status, 200, host);
+  }
+});
+
+test('ALLOWED_HOSTS adds names the service answers to', async () => {
+  const app = await createApp({
+    findingsPath: fileURLToPath(new URL('./fixtures/findings.sample.json', import.meta.url)),
+    allowedHosts: ['Findings.Internal'],
+  });
+  await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
+  try {
+    const port = app.server.address().port;
+    assert.equal((await rawGet('/healthz', 'findings.internal:8080', { port })).status, 200);
+    assert.equal((await rawGet('/healthz', 'other.internal', { port })).status, 403);
+  } finally {
+    await new Promise((r) => app.server.close(r));
+  }
+});
+
+test('without HOST the server listens on loopback only (there is no authentication)', () => {
+  assert.equal(readConfig({}).host, '127.0.0.1');
+  assert.equal(readConfig({ HOST: '0.0.0.0' }).host, '0.0.0.0');
+  assert.deepEqual(readConfig({ ALLOWED_HOSTS: ' a.example , b.example ' }).allowedHosts, ['a.example', 'b.example']);
 });
