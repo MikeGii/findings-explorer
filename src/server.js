@@ -1,4 +1,4 @@
-// HTTP server: JSON API (/api/*) and the MCP endpoint (/mcp). The UI is added on top of this.
+// HTTP server: static UI, JSON API (/api/*) and the MCP endpoint (/mcp).
 // No third-party dependencies on purpose (see README).
 
 import http from 'node:http';
@@ -12,6 +12,13 @@ import { createMcpHandler } from './mcp.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const MAX_BODY = 1024 * 1024;
+
+const STATIC = {
+  '/': ['index.html', 'text/html; charset=utf-8'],
+  '/index.html': ['index.html', 'text/html; charset=utf-8'],
+  '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/style.css': ['style.css', 'text/css; charset=utf-8'],
+};
 
 const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
@@ -44,7 +51,7 @@ function readBody(req) {
   });
 }
 
-export async function createApp({ findingsPath, allowedOrigins = [] }) {
+export async function createApp({ findingsPath, publicDir = path.join(here, '..', 'public'), allowedOrigins = [] }) {
   let raw;
   try {
     raw = await readFile(findingsPath, 'utf8');
@@ -53,6 +60,11 @@ export async function createApp({ findingsPath, allowedOrigins = [] }) {
   }
   const index = new FindingsIndex(JSON.parse(raw));
   const mcp = createMcpHandler(index, { allowedOrigins });
+
+  const files = {};
+  for (const [route, [file, type]] of Object.entries(STATIC)) {
+    files[route] = { body: await readFile(path.join(publicDir, file)), type };
+  }
 
   const server = http.createServer(async (req, res) => {
     try {
@@ -82,6 +94,10 @@ export async function createApp({ findingsPath, allowedOrigins = [] }) {
         return sendJson(res, r.status, r.body);
       }
 
+      const file = files[url.pathname];
+      if (file && (req.method === 'GET' || req.method === 'HEAD')) {
+        return send(res, 200, req.method === 'HEAD' ? '' : file.body, { 'Content-Type': file.type, 'Cache-Control': 'no-cache' });
+      }
       return sendJson(res, 404, { error: { code: 'not_found', message: 'Not found' } });
     } catch (e) {
       console.error('Unhandled error:', e);

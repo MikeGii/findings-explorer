@@ -52,10 +52,13 @@ test('GET /api/cases, /api/types, /api/quality, /healthz', async () => {
   assert.equal((await get('/api/nope')).status, 404);
 });
 
-test('responses carry the security headers; unknown paths are 404', async () => {
-  const r = await fetch(base + '/api/types');
-  assert.match(r.headers.get('content-security-policy'), /default-src 'none'/);
+test('static UI is served with a locked-down CSP', async () => {
+  const r = await fetch(base + '/');
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-type'), /text\/html/);
+  assert.match(r.headers.get('content-security-policy'), /script-src 'self'/);
   assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal((await fetch(base + '/app.js')).status, 200);
   assert.equal((await fetch(base + '/../package.json')).status, 404);
 });
 

@@ -1,0 +1,44 @@
+:root { --fg:#1b1f24; --muted:#5b6570; --line:#d7dce1; --bg:#fff; --soft:#f5f7f9; --accent:#0b5cad; --mark:#ffe58a; --warn:#8a5a00; }
+@media (prefers-color-scheme: dark) {
+  :root { --fg:#e6e9ed; --muted:#9aa5b1; --line:#2f363d; --bg:#14181c; --soft:#1c2228; --accent:#6db3ff; --mark:#6b5600; --warn:#e0b04a; }
+}
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.5 system-ui, sans-serif; color:var(--fg); background:var(--bg); }
+header { border-bottom:1px solid var(--line); padding:.6rem 1rem; }
+header h1 { margin:0; font-size:1.1rem; }
+header a { color:inherit; text-decoration:none; }
+main { max-width:60rem; margin:0 auto; padding:1rem; }
+a { color:var(--accent); }
+mark { background:var(--mark); color:inherit; padding:0 .1em; border-radius:2px; }
+.search { display:flex; gap:.5rem; flex-wrap:wrap; align-items:end; }
+.search label { display:flex; flex-direction:column; font-size:.85rem; color:var(--muted); gap:.2rem; }
+.search .grow { flex:1 1 18rem; }
+input, select, button { font:inherit; padding:.4rem .6rem; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); }
+input[type=search] { width:100%; }
+button { cursor:pointer; }
+button[disabled] { opacity:.5; cursor:default; }
+.types { display:flex; gap:.4rem; flex-wrap:wrap; margin:.8rem 0; padding:0; border:0; }
+.types legend { position:absolute; left:-9999px; }
+.types label { border:1px solid var(--line); border-radius:999px; padding:.15rem .7rem; cursor:pointer; background:var(--soft); }
+.types input { position:absolute; opacity:0; pointer-events:none; }
+.types input:checked + span { font-weight:600; }
+.types label:has(input:checked) { border-color:var(--accent); outline:1px solid var(--accent); }
+.types label:has(input:focus-visible) { outline:2px solid var(--accent); }
+.count { color:var(--muted); margin:.4rem 0; }
+ol.results { list-style:none; padding:0; margin:0; }
+ol.results li { border-bottom:1px solid var(--line); padding:.7rem 0; }
+.entity { font-family:ui-monospace, Menlo, Consolas, monospace; font-size:1.02rem; word-break:break-all; }
+.meta { color:var(--muted); font-size:.85rem; display:flex; gap:.8rem; flex-wrap:wrap; margin:.15rem 0; }
+.badge { border:1px solid var(--line); border-radius:4px; padding:0 .4rem; background:var(--soft); color:var(--fg); }
+.notes { margin:.2rem 0 0; }
+.notes.empty { color:var(--muted); font-style:italic; }
+.warn { color:var(--warn); }
+.pre { white-space:pre-wrap; }
+.pager { display:flex; gap:.6rem; align-items:center; margin:1rem 0; }
+dl.detail { display:grid; grid-template-columns:max-content 1fr; gap:.4rem 1rem; }
+dl.detail dt { color:var(--muted); }
+dl.detail dd { margin:0; word-break:break-word; }
+.quality { background:var(--soft); border:1px solid var(--line); border-radius:8px; padding:.6rem 1rem; margin:1rem 0; }
+.quality ul { margin:.3rem 0 0; padding-left:1.2rem; }
+.error { color:#b3261e; border:1px solid currentColor; border-radius:6px; padding:.5rem .8rem; }
+@media (max-width:30rem) { dl.detail { grid-template-columns:1fr; } }
