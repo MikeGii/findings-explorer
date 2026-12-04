@@ -52,6 +52,17 @@ test('a concept never leaks into an unrelated entity type (stem collisions)', ()
   assert.ok(r.items.length > 0 && r.items.every((i) => i.type !== 'wallet' || /šifree|encrypt/i.test(i.notes)));
 });
 
+test('"krüpteeritud" means encrypted, not every crypto wallet (shared 5-letter stem)', () => {
+  const r = idx.search({ q: 'krüpteeritud', limit: 100 });
+  assert.deepEqual(ids(r).sort(), ids(idx.search({ q: 'encrypted', limit: 100 })).sort());
+  assert.ok(ids(r).includes('F-9') && ids(r).includes('F-10'));
+  // ...and the wallet words still find wallets only, not the "encrypted" notes.
+  for (const q of ['krüptorahakott', 'krüptorahakotid', 'rahakotid', 'wallets']) {
+    const w = idx.search({ q, limit: 100 });
+    assert.ok(w.items.length >= 3 && w.items.every((i) => i.type === 'wallet'), q);
+  }
+});
+
 test('type words are searchable ("rahakott" = wallet)', () => {
   const r = idx.search({ q: 'rahakott', limit: 100 });
   assert.ok(r.items.length >= 3 && r.items.every((i) => i.type === 'wallet'));

@@ -6,6 +6,9 @@
 // - stem():     a deliberately crude stemmer (first 5 letters of words with 6+
 //               letters). It makes "domeen"/"domeeni"/"domeenid" meet without
 //               a morphology library. Imprecise, but cheap and predictable.
+// - sameWord(): the stem alone is too greedy ("krüpteeritud" and
+//               "krüptorahakott" share "krupt"), so two words only count as
+//               forms of each other when they also differ just in the ending.
 // - CONCEPTS:   a small ET<->EN glossary so that "phishing" finds
 //               "õngitsuskampaanias" and the other way round.
 
@@ -39,8 +42,9 @@ export function stem(token) {
 
 const CONCEPTS = [
   ['phishing', 'õngitsus', 'õngitsuskampaania', 'kalastus'],
-  // No "krüpteeritud": its 5-letter stem ("krupt") collides with "krüptorahakott" (wallet).
-  ['encrypted', 'encryption', 'šifreeritud'],
+  // "krüpteeritud" shares its 5-letter stem ("krupt") with "krüptorahakott" (wallet);
+  // sameWord() below keeps the two apart.
+  ['encrypted', 'encryption', 'šifreeritud', 'krüpteeritud'],
   ['domain', 'domeen'],
   ['log', 'logs', 'logi', 'žurnaal', 'journal'],
   ['login', 'logins', 'sisselogimine', 'sisselogimisi'],
@@ -66,19 +70,50 @@ const CONCEPTS = [
   ['beacon', 'beaconing', 'majakas'],
 ];
 
-const STEM_TO_GROUP = new Map();
-const GROUP_STEMS = CONCEPTS.map((words, i) => {
-  const stems = new Set(words.map((w) => stem(fold(w))));
-  for (const s of stems) {
-    if (!STEM_TO_GROUP.has(s)) STEM_TO_GROUP.set(s, i);
-  }
-  return stems;
-});
+function commonPrefix(a, b) {
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  return i;
+}
+
+/**
+ * Are two folded words forms of the same word? Same stem, and the shorter one
+ * may differ from the longer one only in its last two letters (case endings):
+ * domeen/domeenid, rünnak/rünnakut, õngitsus/õngitsuskampaanias are, but
+ * krüpteeritud/krüptorahakott are not.
+ */
+export function sameWord(a, b) {
+  return stem(a) === stem(b) && commonPrefix(a, b) >= Math.min(a.length, b.length) - 2;
+}
+
+const GROUP_WORDS = CONCEPTS.map((words) => words.map(fold));
+const GROUP_STEMS = GROUP_WORDS.map((words) => new Set(words.map(stem)));
+
+function conceptGroup(word) {
+  let g = GROUP_WORDS.findIndex((words) => words.includes(word));
+  if (g !== -1) return g;
+  // Not a glossary word itself: take the group with the closest word form
+  // ("krüpto" is nearer to "krüptorahakott" than to "krüpteeritud").
+  let best = 0;
+  GROUP_WORDS.forEach((words, i) => {
+    for (const w of words) {
+      const n = sameWord(w, word) ? commonPrefix(w, word) : 0;
+      if (n > best) [best, g] = [n, i];
+    }
+  });
+  return g;
+}
 
 /** Stems of every word that means the same as `word` (empty set if unknown). */
 export function conceptStems(word) {
-  const g = STEM_TO_GROUP.get(stem(word));
-  return g === undefined ? new Set() : GROUP_STEMS[g];
+  const g = conceptGroup(word);
+  return g === -1 ? new Set() : GROUP_STEMS[g];
+}
+
+/** Every (folded) word that means the same as `word` (empty array if unknown). */
+export function conceptWords(word) {
+  const g = conceptGroup(word);
+  return g === -1 ? [] : GROUP_WORDS[g];
 }
 
 // Words people use for the entity *type*; they are searchable like any text.
@@ -111,7 +146,7 @@ export function parseQuery(q) {
       t,
       literal,
       stem: !literal && t.length >= 6 ? stem(t) : null,
-      syn: literal ? null : conceptStems(t),
+      syn: literal ? null : conceptWords(t),
     });
     if (terms.length >= MAX_TERMS) break;
   }
@@ -122,7 +157,7 @@ export function parseQuery(q) {
 export function matchWord(term, tok) {
   if (tok === term.t) return 4;
   if (tok.startsWith(term.t) && term.t.length >= 2) return 3;
-  if (term.stem && tok.length >= 5 && stem(tok) === term.stem) return 2;
-  if (term.syn && term.syn.size > 0 && term.syn.has(stem(tok))) return 1;
+  if (term.stem && tok.length >= 5 && sameWord(term.t, tok)) return 2;
+  if (term.syn && term.syn.some((w) => sameWord(w, tok))) return 1;
   return 0;
 }

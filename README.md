@@ -47,7 +47,7 @@ Pordi sidumine loopback-aadressile (`127.0.0.1`) on teadlik: rakendusel pole aut
 ```sh
 node --version        # >= 22
 npm start             # PORT=8080, FINDINGS_PATH=./data/findings.json
-npm test              # node:test, 53 testi, ~0,5 s
+npm test              # node:test, 54 testi, ~0,5 s
 ```
 
 ### Seaded (keskkonnamuutujad)
@@ -143,8 +143,9 @@ Kompromiss: andmed laetakse käivitusel; muutes faili tuleb server taaskäivitad
 * **Täpitähed**: `fold()` lööb täpimärgid maha ja säilitab stringi pikkuse, seega esiletõste nihked, mis on
   leitud voldutud tekstist, kehtivad ka algtekstil. `ookull` leiab `Öökull`i.
 * **Eesti/inglise keel**:
-  1. kerge "tüvi" (sõna esimesed 5 tähte, kui sõna on ≥ 6 pikk): `domeeni` leiab `Domeen`i;
-  2. väike ET↔EN sõnastik (`phishing` ↔ `õngitsus(kampaania)`, `encrypted` ↔ `šifreeritud`, `log` ↔ `žurnaal`, …);
+  1. kerge "tüvi" (sõna esimesed 5 tähte, kui sõna on ≥ 6 pikk): `domeeni` leiab `Domeen`i. Lisaks peavad sõnad
+     erinema ainult lõpu poolest (lühema sõna kuni 2 viimast tähte), muidu oleks `krüpteeritud` = `krüptorahakott`;
+  2. väike ET↔EN sõnastik (`phishing` ↔ `õngitsus(kampaania)`, `encrypted` ↔ `šifreeritud`/`krüpteeritud`, `log` ↔ `žurnaal`, …);
   3. tüübi sõnad on otsitavad: `rahakott`/`krüptorahakott` = wallet, `domeen` = domain.
   Päris andmetel: `phishing` leiab 127 kirjet = 63 ingliskeelset + 64 eestikeelset märget.
 * Järjestus: skoor, siis uuem enne, siis id. Tühja päringu korral uuemad enne.
@@ -227,9 +228,11 @@ Olulisemad otsused:
 * **Päringute sageduspiirang puudub.** Iga otsing käib kõik kirjed läbi (alla 1 ms), nii et kohalikus kasutuses
   pole see probleem; avalikus võrgus peaks piirangu tegema reverse proxy.
 * **Püsivus puudub**: ainult-lugemiseks andmestik, laetakse käivitusel.
-* **Eesti tüvestamine on jämedus**: viietäheline eesliide annab ka juhuslikke kokkulangevusi; ühe leidsin ise
-  (`krüpteeritud` ↔ `krüptorahakott`) ja eemaldasin sõnastikust, vt `src/text.js`. Päris keeleteek (nt Estonian morph) annaks parema,
-  aga toob sõltuvuse ja suurema pildi.
+* **Eesti tüvestamine on jämedus**: viietäheline eesliide annab ka juhuslikke kokkulangevusi. Ühe leidsin päris
+  andmetel (`krüpteeritud` tagastas kõik 184 rahakotti, sest jagab tüve sõnaga `krüptorahakott`); seepärast nõuab
+  `sameWord()` (`src/text.js`) lisaks tüvele, et sõnad erineksid ainult lõpu poolest. See on ikkagi heuristika:
+  `kasutajanimi` leiab ka märkmed sõnaga "kasutaja". Päris keeleteek (nt Estonian morph) annaks parema, aga toob
+  sõltuvuse ja suurema pildi.
 * **UI-l ei ole automaattesti** (kontrollitud käsitsi sirvikus); API, otsing, normaliseerimine ja MCP on
   kaetud (`npm test`).
 * MCP-s puuduvad `resources`, `prompts`, `subscriptions/listen`, SSE-vastused (pole nõutud).
