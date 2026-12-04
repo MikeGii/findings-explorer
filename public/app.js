@@ -270,7 +270,8 @@ async function showDetail(id) {
     const { finding: f, related } = await api(`/api/findings/${encodeURIComponent(id)}`);
     if (mine !== seq) return;
     const flags = f.flags.filter((c) => c !== 'case-multiple' || f.caseIds.length > 1);
-    app.replaceChildren(
+    // Optional sections are null when empty; replaceChildren() would print them as "null".
+    const parts = [
       el('p', {}, el('a', { href: lastSearchHash }, '← Tagasi otsingusse')),
       el('h2', {}, el('span', { class: 'entity' }, f.entity)),
       el('dl', { class: 'detail' },
@@ -291,7 +292,8 @@ async function showDetail(id) {
         ? el('section', {}, el('h3', {}, `Sama olem teistes leidudes (${related.length})`),
             el('ul', {}, ...related.map((r) => el('li', {}, el('a', { href: `#/f/${encodeURIComponent(r.id)}` }, r.id), ` – ${r.caseIds.join(', ') || 'juhtum puudub'}, ${fmtTime(r.observedAt)}`))))
         : null,
-    );
+    ];
+    app.replaceChildren(...parts.filter(Boolean));
   } catch (e) {
     if (mine !== seq) return;
     app.replaceChildren(
