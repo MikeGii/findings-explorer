@@ -167,14 +167,18 @@ function buildSearchShell(state) {
 
 function renderTypes(facets, selected, total) {
   const { types } = ui;
-  const legend = types.querySelector('legend');
-  const mk = (value, label, n) => {
-    const input = el('input', { type: 'radio', name: 'type', value, checked: selected === value });
-    return el('label', {}, input, el('span', {}, `${label} (${n})`));
-  };
   const all = Object.values(facets.types).reduce((a, b) => a + b, 0);
-  types.replaceChildren(legend, mk('', 'Kõik', all));
-  for (const t of TYPE_ORDER) types.append(mk(t, TYPE_LABELS[t], facets.types[t] ?? 0));
+  const rows = [['', 'Kõik', all], ...TYPE_ORDER.map((t) => [t, TYPE_LABELS[t], facets.types[t] ?? 0])];
+  // The radios are created once and then only updated: replacing them on every
+  // search would drop keyboard focus in the middle of arrow-key navigation.
+  if (!types.querySelector('input')) {
+    for (const [value] of rows) types.append(el('label', {}, el('input', { type: 'radio', name: 'type', value }), el('span', {})));
+  }
+  const labels = types.querySelectorAll('label');
+  rows.forEach(([value, label, n], i) => {
+    labels[i].querySelector('input').checked = selected === value;
+    labels[i].querySelector('span').textContent = `${label} (${n})`;
+  });
 }
 
 function resultItem(f) {
@@ -225,7 +229,9 @@ async function loadResults(s) {
 function showSearch(state) {
   if (view !== 'search' || !ui || !app.contains(ui.q)) buildSearchShell(state);
   else {
-    if (document.activeElement !== ui.q) ui.q.value = state.q;
+    // Only touch the box when it disagrees with the URL (back/forward, a shared link),
+    // so typing is never interrupted but a focused box cannot go stale either.
+    if (ui.q.value.trim() !== state.q) ui.q.value = state.q;
     ui.from.value = state.from;
     ui.to.value = state.to;
     ui.caseSel.value = state.case;
