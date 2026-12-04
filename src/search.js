@@ -64,6 +64,7 @@ export class FindingsIndex {
         notesF,
         notesTok: tokenize(notesF),
         metaTok: tokenize(fold(TYPE_WORDS[f.type].join(' '))),
+        metaF: TYPE_WORDS[f.type].map(fold),
         caseF: f.caseIds.map(fold),
         idF: fold(f.id),
         ts: f.observedAt ? Date.parse(f.observedAt) : null,
@@ -209,6 +210,8 @@ export class FindingsIndex {
     if (term.literal) {
       for (const c of doc.caseF) if (c === t) best = Math.max(best, 80);
       if (best < 10 && doc.notesF.includes(t)) best = 10;
+      // Type words with punctuation ("e-post", "ip-aadress"), optionally with a short case ending ("e-posti").
+      if (best < META_W[4] && doc.metaF.some((w) => t.startsWith(w) && t.length - w.length <= 2)) best = META_W[4];
     } else {
       let w = 0;
       for (const k of doc.notesTok) {

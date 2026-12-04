@@ -68,6 +68,15 @@ test('type words are searchable ("rahakott" = wallet)', () => {
   assert.ok(r.items.length >= 3 && r.items.every((i) => i.type === 'wallet'));
 });
 
+test('hyphenated type words are searchable too ("e-post", "ip-aadress")', () => {
+  for (const [q, type] of [['e-post', 'email'], ['E-posti', 'email'], ['ip-aadress', 'ip'], ['IP-aadressid', 'ip']]) {
+    const r = idx.search({ q, limit: 100 });
+    assert.equal(r.total, idx.typeCounts()[type], q);
+    assert.ok(r.items.every((i) => i.type === type), q);
+  }
+  assert.equal(idx.search({ q: 'e-postkast' }).total, 0);
+});
+
 test('highlight offsets point at the matched text in the original strings', () => {
   const r = idx.search({ q: 'ookull' });
   const f = r.items.find((i) => i.id === 'F-4');
